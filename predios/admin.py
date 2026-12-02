@@ -1,3 +1,6 @@
 from django.contrib import admin
+from .models import Predio, Sector, Lote
 
-# Register your models here.
+admin.site.register(Predio)
+admin.site.register(Sector)
+admin.site.register(Lote)
