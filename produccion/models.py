@@ -2,6 +2,7 @@ from django.db import models
 
 from usuarios.models import Usuario
 from predios.models import Lote
+from django.core.exceptions import ValidationError
 
 
 class UnidadMedida(models.Model):
@@ -54,6 +55,34 @@ class Siembra(models.Model):
             f"{self.cultivo.nombre} | " f"{self.lote.nombre} | " f"{self.fecha_siembra}"
         )
 
+    @property
+    def esta_activa(self):
+
+        return not hasattr(self, "cosecha")
+
+    def clean(self):
+
+        if self.cantidad_sembrada <= 0:
+
+            raise ValidationError("La cantidad sembrada debe ser mayor a 0.")
+
+        siembra_activa = (
+            Siembra.objects.filter(lote=self.lote)
+            .exclude(pk=self.pk)
+            .filter(cosecha__isnull=True)
+            .exists()
+        )
+
+        if siembra_activa:
+
+            raise ValidationError("El lote ya posee una siembra activa.")
+
+    def save(self, *args, **kwargs):
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
+
 
 class Cosecha(models.Model):
 
@@ -74,3 +103,15 @@ class Cosecha(models.Model):
 
     def __str__(self):
         return f"{self.siembra.cultivo.nombre} | " f"{self.fecha_cosecha}"
+
+    def clean(self):
+
+        if self.cantidad_cosechada <= 0:
+
+            raise ValidationError("La cantidad cosechada debe ser mayor a 0.")
+
+    def save(self, *args, **kwargs):
+
+        self.full_clean()
+
+        super().save(*args, **kwargs)
