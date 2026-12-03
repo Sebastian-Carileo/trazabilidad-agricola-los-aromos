@@ -1,3 +1,8 @@
 from django.contrib import admin
 
-# Register your models here.
+from .models import UnidadMedida, Cultivo, Siembra, Cosecha
+
+admin.site.register(UnidadMedida)
+admin.site.register(Cultivo)
+admin.site.register(Siembra)
+admin.site.register(Cosecha)
