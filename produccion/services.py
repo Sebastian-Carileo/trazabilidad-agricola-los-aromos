@@ -9,6 +9,7 @@ from auditoria.constants import (
     OBJETO_SIEMBRA,
     OBJETO_UNIDAD_MEDIDA,
 )
+from usuarios.permissions import require_permission
 
 
 def _ruta_lote(lote):
@@ -20,6 +21,8 @@ def _ruta_lote(lote):
 
 
 def crear_cultivo(usuario, nombre):
+    require_permission(usuario, "produccion.add_cultivo")
+
     cultivo = Cultivo(nombre=nombre)
     cultivo.full_clean()
     cultivo.save()
@@ -37,6 +40,8 @@ def crear_cultivo(usuario, nombre):
 
 
 def actualizar_cultivo(usuario, cultivo, nombre):
+    require_permission(usuario, "produccion.change_cultivo")
+
     cambios = {"nombre": (cultivo.nombre, nombre)}
 
     cultivo.nombre = nombre
@@ -55,6 +60,8 @@ def actualizar_cultivo(usuario, cultivo, nombre):
 
 
 def crear_unidad_medida(usuario, nombre):
+    require_permission(usuario, "produccion.add_unidadmedida")
+
     unidad_medida = UnidadMedida(nombre=nombre)
     unidad_medida.full_clean()
     unidad_medida.save()
@@ -72,6 +79,8 @@ def crear_unidad_medida(usuario, nombre):
 
 
 def actualizar_unidad_medida(usuario, unidad_medida, nombre):
+    require_permission(usuario, "produccion.change_unidadmedida")
+
     cambios = {"nombre": (unidad_medida.nombre, nombre)}
 
     unidad_medida.nombre = nombre
@@ -97,6 +106,8 @@ def registrar_siembra(
     cantidad_sembrada,
     fecha_siembra,
 ):
+    require_permission(usuario, "produccion.add_siembra")
+
     """
     Registra una nueva siembra
     y genera automáticamente la auditoría.
@@ -134,6 +145,8 @@ def actualizar_siembra(
     cantidad_sembrada,
     fecha_siembra,
 ):
+    require_permission(usuario, "produccion.change_siembra")
+
     cambios = {
         "lote": (_ruta_lote(siembra.lote), _ruta_lote(lote)),
         "cultivo": (
@@ -173,6 +186,8 @@ def registrar_cosecha(
     cantidad_cosechada,
     fecha_cosecha,
 ):
+    require_permission(usuario, "produccion.add_cosecha")
+
     """
     Registra una nueva cosecha
     y genera automáticamente la auditoría.
@@ -208,6 +223,8 @@ def actualizar_cosecha(
     cantidad_cosechada,
     fecha_cosecha,
 ):
+    require_permission(usuario, "produccion.change_cosecha")
+
     cambios = {
         "siembra": (
             f"{cosecha.siembra.cultivo.nombre} - {_ruta_lote(cosecha.siembra.lote)}",

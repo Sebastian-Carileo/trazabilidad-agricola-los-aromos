@@ -49,6 +49,13 @@ class Siembra(models.Model):
         verbose_name = "Siembra"
         verbose_name_plural = "Siembras"
         ordering = ["-fecha_siembra"]
+        permissions = [
+            ("view_historial_productivo", "Puede consultar el historial productivo"),
+            (
+                "exportar_reporte_productividad",
+                "Puede exportar reportes de productividad",
+            ),
+        ]
 
     def __str__(self):
         return (

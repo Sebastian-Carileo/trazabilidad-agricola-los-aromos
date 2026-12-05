@@ -2,6 +2,8 @@ from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
+from .permissions import require_permission
+from .rbac import ROLE_PERMISSIONS
 from auditoria.constants import (
     ACCION_ASIGNAR_ROL,
     ACCION_ACTIVAR,
@@ -30,6 +32,8 @@ def crear_usuario(
     last_name="",
     email="",
 ):
+    require_permission(actor, "usuarios.add_usuario")
+
     usuario = Usuario(
         username=username,
         rut=rut,
@@ -70,6 +74,8 @@ def actualizar_usuario(
     last_name,
     email,
 ):
+    require_permission(actor, "usuarios.change_usuario")
+
     cambios = {
         "username": (usuario.username, username),
         "rut": (usuario.rut, rut),
@@ -98,6 +104,8 @@ def actualizar_usuario(
 
 
 def cambiar_contrasena(actor, usuario, contrasena_nueva):
+    require_permission(actor, "usuarios.change_usuario")
+
     validate_password(contrasena_nueva, usuario)
     usuario.set_password(contrasena_nueva)
     usuario.save(update_fields=["password"])
@@ -115,6 +123,8 @@ def cambiar_contrasena(actor, usuario, contrasena_nueva):
 
 
 def desactivar_usuario(actor, usuario):
+    require_permission(actor, "usuarios.desactivar_usuario")
+
     if not usuario.is_active:
         raise ValidationError("El usuario ya está desactivado.")
 
@@ -135,6 +145,8 @@ def desactivar_usuario(actor, usuario):
 
 
 def activar_usuario(actor, usuario):
+    require_permission(actor, "usuarios.activar_usuario")
+
     if usuario.is_active:
         raise ValidationError("El usuario ya está activo.")
 
@@ -155,10 +167,22 @@ def activar_usuario(actor, usuario):
 
 
 def asignar_rol(actor, usuario, nombre_rol):
+    require_permission(actor, "usuarios.asignar_rol")
+    if nombre_rol not in ROLE_PERMISSIONS:
+        raise ValidationError(f"El rol {nombre_rol} no es válido.")
+
     grupo = Group.objects.get(name=nombre_rol)
 
     if usuario.groups.filter(pk=grupo.pk).exists():
         raise ValidationError(f"El usuario ya tiene el rol {nombre_rol}.")
+
+    roles_actuales = usuario.groups.filter(name__in=ROLE_PERMISSIONS)
+    if roles_actuales.exists():
+        nombre_rol_actual = roles_actuales.values_list("name", flat=True).first()
+        raise ValidationError(
+            f"El usuario ya tiene el rol {nombre_rol_actual}; "
+            "debe quitarlo antes de asignar otro."
+        )
 
     roles_anteriores = sorted(usuario.groups.values_list("name", flat=True))
     usuario.groups.add(grupo)
@@ -178,6 +202,10 @@ def asignar_rol(actor, usuario, nombre_rol):
 
 
 def quitar_rol(actor, usuario, nombre_rol):
+    require_permission(actor, "usuarios.quitar_rol")
+    if nombre_rol not in ROLE_PERMISSIONS:
+        raise ValidationError(f"El rol {nombre_rol} no es válido.")
+
     grupo = Group.objects.get(name=nombre_rol)
 
     if not usuario.groups.filter(pk=grupo.pk).exists():

@@ -3,9 +3,11 @@ from predios.models import Predio, Sector, Lote
 from auditoria.services import registrar_auditoria, registrar_edicion
 
 from auditoria.constants import ACCION_CREAR, OBJETO_PREDIO, OBJETO_SECTOR, OBJETO_LOTE
+from usuarios.permissions import require_permission
 
 
 def crear_predio(usuario, nombre, superficie_total):
+    require_permission(usuario, "predios.add_predio")
 
     predio = Predio.objects.create(nombre=nombre, superficie_total=superficie_total)
 
@@ -22,6 +24,8 @@ def crear_predio(usuario, nombre, superficie_total):
 
 
 def actualizar_predio(usuario, predio, nombre, superficie_total):
+    require_permission(usuario, "predios.change_predio")
+
     cambios = {
         "nombre": (predio.nombre, nombre),
         "superficie_total": (predio.superficie_total, superficie_total),
@@ -43,6 +47,7 @@ def actualizar_predio(usuario, predio, nombre, superficie_total):
 
 
 def crear_sector(usuario, predio, nombre, superficie):
+    require_permission(usuario, "predios.add_sector")
 
     sector = Sector.objects.create(predio=predio, nombre=nombre, superficie=superficie)
 
@@ -59,6 +64,8 @@ def crear_sector(usuario, predio, nombre, superficie):
 
 
 def actualizar_sector(usuario, sector, predio, nombre, superficie):
+    require_permission(usuario, "predios.change_sector")
+
     cambios = {
         "predio": (
             f"{sector.predio.pk}: {sector.predio.nombre}",
@@ -85,6 +92,7 @@ def actualizar_sector(usuario, sector, predio, nombre, superficie):
 
 
 def crear_lote(usuario, sector, nombre, superficie):
+    require_permission(usuario, "predios.add_lote")
 
     lote = Lote.objects.create(
         sector=sector,
@@ -107,6 +115,8 @@ def crear_lote(usuario, sector, nombre, superficie):
 
 
 def actualizar_lote(usuario, lote, sector, nombre, superficie):
+    require_permission(usuario, "predios.change_lote")
+
     cambios = {
         "sector": (
             f"{lote.sector.pk}: {lote.sector.nombre}",

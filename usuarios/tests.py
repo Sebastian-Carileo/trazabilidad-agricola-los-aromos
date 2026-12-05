@@ -1,6 +1,7 @@
 from django.test import TestCase
-
 from django.contrib.auth.models import Group
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 
 from auditoria.models import Auditoria
 
@@ -23,6 +24,7 @@ class UsuarioAuditTests(TestCase):
             password="Actor-password-2026!",
             rut="10000000-1",
         )
+        self.actor.groups.add(Group.objects.get(name="Administrador"))
         self.usuario = Usuario.objects.create_user(
             username="operario",
             password="Operario-password-2026!",
@@ -115,8 +117,6 @@ class UsuarioAuditTests(TestCase):
         )
 
     def test_asignar_y_quitar_rol_queda_auditado(self):
-        Group.objects.create(name="Operario")
-
         asignar_rol(self.actor, self.usuario, "Operario")
         quitar_rol(self.actor, self.usuario, "Operario")
 
@@ -131,3 +131,70 @@ class UsuarioAuditTests(TestCase):
         )
 
         self.assertEqual(acciones, ["ASIGNAR_ROL", "QUITAR_ROL"])
+
+    def test_usuario_sin_permiso_no_puede_actualizar_usuarios(self):
+        with self.assertRaises(PermissionDenied):
+            actualizar_usuario(
+                self.usuario,
+                self.actor,
+                username="sin-permiso",
+                rut=self.actor.rut,
+                first_name="",
+                last_name="",
+                email="",
+            )
+
+        self.actor.refresh_from_db()
+        self.assertEqual(self.actor.username, "actor")
+
+    def test_usuario_no_puede_recibir_un_segundo_rol(self):
+        self.usuario.groups.add(Group.objects.get(name="Operario"))
+
+        with self.assertRaises(ValidationError):
+            asignar_rol(self.actor, self.usuario, "Supervisor")
+
+        self.assertEqual(
+            list(self.usuario.groups.values_list("name", flat=True)),
+            ["Operario"],
+        )
+
+    def test_usuario_no_puede_recibir_dos_grupos_de_rol_directamente(self):
+        with self.assertRaises(ValidationError):
+            with transaction.atomic():
+                self.usuario.groups.add(
+                    Group.objects.get(name="Operario"),
+                    Group.objects.get(name="Calidad"),
+                )
+
+        self.assertFalse(self.usuario.groups.exists())
+
+    def test_grupos_reciben_permisos_de_la_matriz(self):
+        administrador = Group.objects.get(name="Administrador")
+        supervisor = Group.objects.get(name="Supervisor")
+        operario = Group.objects.get(name="Operario")
+        calidad = Group.objects.get(name="Calidad")
+
+        self.assertTrue(administrador.permissions.filter(codename="add_usuario").exists())
+        self.assertTrue(
+            administrador.permissions.filter(codename="view_auditoria").exists()
+        )
+        self.assertFalse(
+            administrador.permissions.filter(codename="change_auditoria").exists()
+        )
+        self.assertFalse(
+            administrador.permissions.filter(codename="add_auditoria").exists()
+        )
+        self.assertFalse(
+            administrador.permissions.filter(codename="delete_auditoria").exists()
+        )
+        self.assertTrue(
+            supervisor.permissions.filter(codename="change_siembra").exists()
+        )
+        self.assertFalse(
+            operario.permissions.filter(codename="view_auditoria").exists()
+        )
+        self.assertTrue(
+            calidad.permissions.filter(
+                codename="exportar_reporte_productividad"
+            ).exists()
+        )

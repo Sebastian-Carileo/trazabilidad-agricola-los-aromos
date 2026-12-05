@@ -10,6 +10,12 @@ class Usuario(AbstractUser):
         verbose_name = "Usuario"
         verbose_name_plural = "Usuarios"
         ordering = ["first_name", "last_name"]
+        permissions = [
+            ("desactivar_usuario", "Puede desactivar usuarios"),
+            ("activar_usuario", "Puede activar usuarios"),
+            ("asignar_rol", "Puede asignar roles"),
+            ("quitar_rol", "Puede quitar roles"),
+        ]
 
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.rut})"

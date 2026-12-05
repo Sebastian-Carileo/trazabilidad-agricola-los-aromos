@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.contrib.auth.models import Group
 
 from auditoria.models import Auditoria
 from predios.services import crear_lote, crear_predio, crear_sector
@@ -24,6 +25,7 @@ class ProduccionAuditTests(TestCase):
             password="test-password",
             rut="98765432-1",
         )
+        self.usuario.groups.add(Group.objects.get(name="Supervisor"))
         predio = crear_predio(self.usuario, "Predio Norte", 100)
         sector = crear_sector(self.usuario, predio, "Sector A", 50)
         self.lote = crear_lote(self.usuario, sector, "Lote 1", 25)
@@ -119,15 +121,21 @@ class ProduccionAuditTests(TestCase):
         self.assertLessEqual(len(auditoria.objeto_afectado), 512)
 
     def test_crear_y_actualizar_catalogos_registra_auditorias(self):
-        cultivo = crear_cultivo(self.usuario, "Papa")
-        unidad = crear_unidad_medida(self.usuario, "saco")
+        administrador = Usuario.objects.create_user(
+            username="admin-catalogos",
+            password="test-password",
+            rut="88765432-1",
+        )
+        administrador.groups.add(Group.objects.get(name="Administrador"))
+        cultivo = crear_cultivo(administrador, "Papa")
+        unidad = crear_unidad_medida(administrador, "saco")
 
-        actualizar_cultivo(self.usuario, cultivo, "Papa rosada")
-        actualizar_unidad_medida(self.usuario, unidad, "caja")
+        actualizar_cultivo(administrador, cultivo, "Papa rosada")
+        actualizar_unidad_medida(administrador, unidad, "caja")
 
         self.assertTrue(
             Auditoria.objects.filter(
-                usuario=self.usuario,
+                usuario=administrador,
                 accion="CREAR",
                 tipo_objeto="CULTIVO",
                 objeto_id=cultivo.pk,
@@ -135,7 +143,7 @@ class ProduccionAuditTests(TestCase):
         )
         self.assertTrue(
             Auditoria.objects.filter(
-                usuario=self.usuario,
+                usuario=administrador,
                 accion="CREAR",
                 tipo_objeto="UNIDAD_MEDIDA",
                 objeto_id=unidad.pk,
@@ -143,7 +151,7 @@ class ProduccionAuditTests(TestCase):
         )
         self.assertEqual(
             Auditoria.objects.get(
-                usuario=self.usuario,
+                usuario=administrador,
                 accion="EDITAR",
                 tipo_objeto="CULTIVO",
                 objeto_id=cultivo.pk,
@@ -152,7 +160,7 @@ class ProduccionAuditTests(TestCase):
         )
         self.assertEqual(
             Auditoria.objects.get(
-                usuario=self.usuario,
+                usuario=administrador,
                 accion="EDITAR",
                 tipo_objeto="UNIDAD_MEDIDA",
                 objeto_id=unidad.pk,

@@ -1,4 +1,6 @@
 from django.test import TestCase
+from django.contrib.auth.models import Group
+from django.core.exceptions import PermissionDenied
 
 from auditoria.models import Auditoria
 from usuarios.models import Usuario
@@ -20,6 +22,7 @@ class PrediosAuditTests(TestCase):
             password="test-password",
             rut="12345678-9",
         )
+        self.usuario.groups.add(Group.objects.get(name="Supervisor"))
 
     def test_crear_predio_registra_su_id_en_auditoria(self):
         predio = crear_predio(self.usuario, "Predio Norte", 100)
@@ -123,3 +126,17 @@ class PrediosAuditTests(TestCase):
         )
         self.assertIn('"nombre": "Lote 1"', auditoria.valor_anterior)
         self.assertIn('"nombre": "Lote 2"', auditoria.valor_nuevo)
+
+    def test_usuario_sin_permiso_no_puede_crear_predio(self):
+        usuario_sin_rol = Usuario.objects.create_user(
+            username="sin-rol",
+            password="test-password",
+            rut="22345678-9",
+        )
+
+        with self.assertRaises(PermissionDenied):
+            crear_predio(usuario_sin_rol, "Predio no autorizado", 100)
+
+        self.assertFalse(
+            Auditoria.objects.filter(objeto_afectado="Predio no autorizado").exists()
+        )

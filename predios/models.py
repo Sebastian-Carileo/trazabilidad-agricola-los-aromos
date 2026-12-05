@@ -13,6 +13,10 @@ class Predio(models.Model):
         ordering = ["nombre"]
         verbose_name = "Predio"
         verbose_name_plural = "Predios"
+        permissions = [
+            ("desactivar_predio", "Puede desactivar predios"),
+            ("activar_predio", "Puede activar predios"),
+        ]
 
     def __str__(self):
         return self.nombre
@@ -42,6 +46,10 @@ class Sector(models.Model):
         ordering = ["nombre"]
         verbose_name = "Sector"
         verbose_name_plural = "Sectores"
+        permissions = [
+            ("desactivar_sector", "Puede desactivar sectores"),
+            ("activar_sector", "Puede activar sectores"),
+        ]
 
     def __str__(self):
         return f"{self.predio.nombre} - {self.nombre}"
@@ -84,6 +92,10 @@ class Lote(models.Model):
         ordering = ["nombre"]
         verbose_name = "Lote"
         verbose_name_plural = "Lotes"
+        permissions = [
+            ("desactivar_lote", "Puede desactivar lotes"),
+            ("activar_lote", "Puede activar lotes"),
+        ]
 
     def __str__(self):
         return (
