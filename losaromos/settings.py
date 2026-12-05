@@ -40,7 +40,7 @@ INSTALLED_APPS = [
     "usuarios",
     "predios",
     "produccion",
-    "auditoria",
+    "auditoria.apps.AuditoriaConfig",
 ]
 
 MIDDLEWARE = [

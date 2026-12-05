@@ -1,0 +1,200 @@
+from django.contrib.auth.models import Group
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+
+from auditoria.constants import (
+    ACCION_ASIGNAR_ROL,
+    ACCION_ACTIVAR,
+    ACCION_CREAR,
+    ACCION_DESACTIVAR,
+    ACCION_EDITAR,
+    ACCION_QUITAR_ROL,
+    OBJETO_USUARIO,
+)
+from auditoria.services import registrar_auditoria, registrar_edicion
+
+from .models import Usuario
+
+
+def _etiqueta_usuario(usuario):
+    return usuario.get_username()
+
+
+def crear_usuario(
+    actor,
+    *,
+    username,
+    password,
+    rut,
+    first_name="",
+    last_name="",
+    email="",
+):
+    usuario = Usuario(
+        username=username,
+        rut=rut,
+        first_name=first_name,
+        last_name=last_name,
+        email=email,
+    )
+    usuario.full_clean(exclude=["password"])
+    validate_password(password, usuario)
+    usuario = Usuario.objects.create_user(
+        username=username,
+        password=password,
+        rut=rut,
+        first_name=first_name,
+        last_name=last_name,
+        email=email,
+    )
+
+    registrar_auditoria(
+        usuario=actor,
+        accion=ACCION_CREAR,
+        tipo_objeto=OBJETO_USUARIO,
+        objeto_afectado=_etiqueta_usuario(usuario),
+        objeto_id=usuario.pk,
+        valor_nuevo=f"Usuario creado: {_etiqueta_usuario(usuario)}",
+    )
+
+    return usuario
+
+
+def actualizar_usuario(
+    actor,
+    usuario,
+    *,
+    username,
+    rut,
+    first_name,
+    last_name,
+    email,
+):
+    cambios = {
+        "username": (usuario.username, username),
+        "rut": (usuario.rut, rut),
+        "first_name": (usuario.first_name, first_name),
+        "last_name": (usuario.last_name, last_name),
+        "email": (usuario.email, email),
+    }
+
+    usuario.username = username
+    usuario.rut = rut
+    usuario.first_name = first_name
+    usuario.last_name = last_name
+    usuario.email = email
+    usuario.full_clean()
+    usuario.save()
+
+    registrar_edicion(
+        usuario=actor,
+        tipo_objeto=OBJETO_USUARIO,
+        objeto_afectado=_etiqueta_usuario(usuario),
+        objeto_id=usuario.pk,
+        cambios=cambios,
+    )
+
+    return usuario
+
+
+def cambiar_contrasena(actor, usuario, contrasena_nueva):
+    validate_password(contrasena_nueva, usuario)
+    usuario.set_password(contrasena_nueva)
+    usuario.save(update_fields=["password"])
+
+    registrar_auditoria(
+        usuario=actor,
+        accion=ACCION_EDITAR,
+        tipo_objeto=OBJETO_USUARIO,
+        objeto_afectado=_etiqueta_usuario(usuario),
+        objeto_id=usuario.pk,
+        valor_nuevo="Contraseña actualizada; el secreto no se almacena",
+    )
+
+    return usuario
+
+
+def desactivar_usuario(actor, usuario):
+    if not usuario.is_active:
+        raise ValidationError("El usuario ya está desactivado.")
+
+    usuario.is_active = False
+    usuario.save(update_fields=["is_active"])
+
+    registrar_auditoria(
+        usuario=actor,
+        accion=ACCION_DESACTIVAR,
+        tipo_objeto=OBJETO_USUARIO,
+        objeto_afectado=_etiqueta_usuario(usuario),
+        objeto_id=usuario.pk,
+        valor_anterior="Activo",
+        valor_nuevo="Inactivo",
+    )
+
+    return usuario
+
+
+def activar_usuario(actor, usuario):
+    if usuario.is_active:
+        raise ValidationError("El usuario ya está activo.")
+
+    usuario.is_active = True
+    usuario.save(update_fields=["is_active"])
+
+    registrar_auditoria(
+        usuario=actor,
+        accion=ACCION_ACTIVAR,
+        tipo_objeto=OBJETO_USUARIO,
+        objeto_afectado=_etiqueta_usuario(usuario),
+        objeto_id=usuario.pk,
+        valor_anterior="Inactivo",
+        valor_nuevo="Activo",
+    )
+
+    return usuario
+
+
+def asignar_rol(actor, usuario, nombre_rol):
+    grupo = Group.objects.get(name=nombre_rol)
+
+    if usuario.groups.filter(pk=grupo.pk).exists():
+        raise ValidationError(f"El usuario ya tiene el rol {nombre_rol}.")
+
+    roles_anteriores = sorted(usuario.groups.values_list("name", flat=True))
+    usuario.groups.add(grupo)
+    roles_nuevos = sorted(usuario.groups.values_list("name", flat=True))
+
+    registrar_auditoria(
+        usuario=actor,
+        accion=ACCION_ASIGNAR_ROL,
+        tipo_objeto=OBJETO_USUARIO,
+        objeto_afectado=_etiqueta_usuario(usuario),
+        objeto_id=usuario.pk,
+        valor_anterior=", ".join(roles_anteriores) or "(sin roles)",
+        valor_nuevo=", ".join(roles_nuevos),
+    )
+
+    return usuario
+
+
+def quitar_rol(actor, usuario, nombre_rol):
+    grupo = Group.objects.get(name=nombre_rol)
+
+    if not usuario.groups.filter(pk=grupo.pk).exists():
+        raise ValidationError(f"El usuario no tiene el rol {nombre_rol}.")
+
+    roles_anteriores = sorted(usuario.groups.values_list("name", flat=True))
+    usuario.groups.remove(grupo)
+    roles_nuevos = sorted(usuario.groups.values_list("name", flat=True))
+
+    registrar_auditoria(
+        usuario=actor,
+        accion=ACCION_QUITAR_ROL,
+        tipo_objeto=OBJETO_USUARIO,
+        objeto_afectado=_etiqueta_usuario(usuario),
+        objeto_id=usuario.pk,
+        valor_anterior=", ".join(roles_anteriores),
+        valor_nuevo=", ".join(roles_nuevos) or "(sin roles)",
+    )
+
+    return usuario

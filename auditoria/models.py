@@ -6,7 +6,11 @@ TIPOS_ACCION = [
     ("CREAR", "Crear"),
     ("EDITAR", "Editar"),
     ("DESACTIVAR", "Desactivar"),
+    ("ACTIVAR", "Activar"),
     ("LOGIN", "Inicio de sesión"),
+    ("LOGOUT", "Cierre de sesión"),
+    ("ASIGNAR_ROL", "Asignar rol"),
+    ("QUITAR_ROL", "Quitar rol"),
 ]
 
 
@@ -17,6 +21,8 @@ TIPOS_OBJETO = [
     ("LOTE", "Lote"),
     ("SIEMBRA", "Siembra"),
     ("COSECHA", "Cosecha"),
+    ("CULTIVO", "Cultivo"),
+    ("UNIDAD_MEDIDA", "Unidad de medida"),
 ]
 
 
@@ -28,7 +34,9 @@ class Auditoria(models.Model):
 
     tipo_objeto = models.CharField(max_length=20, choices=TIPOS_OBJETO)
 
-    objeto_afectado = models.CharField(max_length=255)
+    objeto_afectado = models.CharField(max_length=512)
+
+    objeto_id = models.PositiveBigIntegerField(null=True, blank=True)
 
     valor_anterior = models.TextField(blank=True, null=True)
 
