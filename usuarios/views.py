@@ -1,3 +1,194 @@
-from django.shortcuts import render
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, permission_required
+from django.core.exceptions import ValidationError
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods
 
-# Create your views here.
+from .forms import (
+    AsignarRolForm,
+    CambiarContrasenaForm,
+    UsuarioActualizarForm,
+    UsuarioCrearForm,
+)
+from .models import Usuario
+from .services import (
+    activar_usuario,
+    actualizar_usuario,
+    asignar_rol,
+    cambiar_contrasena,
+    crear_usuario,
+    desactivar_usuario,
+    quitar_rol,
+)
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("usuarios.view_usuario", raise_exception=True)
+def lista_usuarios_view(request):
+    usuarios = Usuario.objects.all()
+    consulta = request.GET.get("q", "").strip()
+    if consulta:
+        usuarios = usuarios.filter(
+            username__icontains=consulta
+        ) | usuarios.filter(rut__icontains=consulta)
+    return render(
+        request,
+        "usuarios/lista.html",
+        {"usuarios": usuarios.distinct(), "consulta": consulta},
+    )
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("usuarios.view_usuario", raise_exception=True)
+def detalle_usuario_view(request, usuario_id):
+    usuario = get_object_or_404(
+        Usuario.objects.prefetch_related("groups"),
+        pk=usuario_id,
+    )
+    return render(request, "usuarios/detalle.html", {"usuario": usuario})
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("usuarios.add_usuario", raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def crear_usuario_view(request):
+    form = UsuarioCrearForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            crear_usuario(
+                request.user,
+                username=form.cleaned_data["username"],
+                password=form.cleaned_data["password"],
+                rut=form.cleaned_data["rut"],
+                first_name=form.cleaned_data["first_name"],
+                last_name=form.cleaned_data["last_name"],
+                email=form.cleaned_data["email"],
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, "El usuario se creó correctamente.")
+            return redirect("usuarios:lista")
+    return render(
+        request,
+        "usuarios/formulario.html",
+        {"form": form, "titulo": "Crear usuario", "boton": "Crear usuario"},
+    )
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("usuarios.change_usuario", raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def actualizar_usuario_view(request, usuario_id):
+    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    form = UsuarioActualizarForm(request.POST or None, instance=usuario)
+    if request.method == "POST" and form.is_valid():
+        try:
+            actualizar_usuario(
+                request.user,
+                usuario,
+                username=form.cleaned_data["username"],
+                rut=form.cleaned_data["rut"],
+                first_name=form.cleaned_data["first_name"],
+                last_name=form.cleaned_data["last_name"],
+                email=form.cleaned_data["email"],
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, "El usuario se actualizó correctamente.")
+            return redirect("usuarios:lista")
+    return render(
+        request,
+        "usuarios/formulario.html",
+        {"form": form, "titulo": "Editar usuario", "boton": "Guardar cambios"},
+    )
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("usuarios.change_usuario", raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def cambiar_contrasena_view(request, usuario_id):
+    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    form = CambiarContrasenaForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            cambiar_contrasena(
+                request.user,
+                usuario,
+                form.cleaned_data["contrasena_nueva"],
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, "La contraseña se actualizó correctamente.")
+            return redirect("usuarios:lista")
+    return render(
+        request,
+        "usuarios/formulario.html",
+        {"form": form, "titulo": "Cambiar contraseña", "boton": "Cambiar contraseña"},
+    )
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("usuarios.desactivar_usuario", raise_exception=True)
+@require_http_methods(["POST"])
+def desactivar_usuario_view(request, usuario_id):
+    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    try:
+        desactivar_usuario(request.user, usuario)
+    except ValidationError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, "El usuario fue desactivado.")
+    return redirect("usuarios:lista")
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("usuarios.activar_usuario", raise_exception=True)
+@require_http_methods(["POST"])
+def activar_usuario_view(request, usuario_id):
+    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    try:
+        activar_usuario(request.user, usuario)
+    except ValidationError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, "El usuario fue activado.")
+    return redirect("usuarios:lista")
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("usuarios.asignar_rol", raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def asignar_rol_view(request, usuario_id):
+    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    form = AsignarRolForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            asignar_rol(request.user, usuario, form.cleaned_data["nombre_rol"])
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, "El rol fue asignado correctamente.")
+            return redirect("usuarios:lista")
+    return render(
+        request,
+        "usuarios/formulario.html",
+        {"form": form, "titulo": "Asignar rol", "boton": "Asignar rol"},
+    )
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("usuarios.quitar_rol", raise_exception=True)
+@require_http_methods(["POST"])
+def quitar_rol_view(request, usuario_id):
+    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    nombre_rol = request.POST.get("nombre_rol", "").strip()
+    try:
+        quitar_rol(request.user, usuario, nombre_rol)
+    except ValidationError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, "El rol fue quitado correctamente.")
+    return redirect("usuarios:lista")

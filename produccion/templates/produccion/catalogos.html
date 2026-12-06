@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>{{ titulo }}</title></head>
+<body>
+    <h1>{{ titulo }}</h1>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Crear</button>
+    </form>
+    <ul>
+        {% for objeto in objetos %}
+            <li>
+                {{ objeto.nombre }}
+                {% if tipo == "cultivo" and perms.produccion.change_cultivo %}
+                    <a href="{% url 'produccion:editar_cultivo' objeto.pk %}">Editar</a>
+                {% elif tipo == "unidad" and perms.produccion.change_unidadmedida %}
+                    <a href="{% url 'produccion:editar_unidad' objeto.pk %}">Editar</a>
+                {% endif %}
+            </li>
+        {% empty %}
+            <li>No hay registros.</li>
+        {% endfor %}
+    </ul>
+    <a href="{% url 'produccion:historial' %}">Volver</a>
+</body>
+</html>

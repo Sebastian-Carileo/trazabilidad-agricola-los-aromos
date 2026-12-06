@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Auditoría</title>
+</head>
+<body>
+    <h1>Auditoría</h1>
+    <form method="get">
+        <input type="search" name="q" value="{{ consulta }}" placeholder="Objeto afectado">
+        <input type="search" name="usuario" value="{{ usuario_filtro }}" placeholder="Usuario">
+        <select name="accion">
+            <option value="">Todas las acciones</option>
+            {% for valor, etiqueta in acciones %}
+                <option value="{{ valor }}" {% if valor == accion_seleccionada %}selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
+        </select>
+        <select name="tipo_objeto">
+            <option value="">Todos los objetos</option>
+            {% for valor, etiqueta in tipos_objeto %}
+                <option value="{{ valor }}" {% if valor == tipo_seleccionado %}selected{% endif %}>{{ etiqueta }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit">Filtrar</button>
+    </form>
+    <table>
+        <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Objeto</th><th>Descripción</th></tr></thead>
+        <tbody>
+            {% for evento in auditorias %}
+                <tr>
+                    <td>{{ evento.fecha_hora }}</td>
+                    <td>{{ evento.usuario }}</td>
+                    <td>{{ evento.get_accion_display }}</td>
+                    <td>{{ evento.get_tipo_objeto_display }}</td>
+                    <td><a href="{% url 'auditoria:detalle' evento.pk %}">{{ evento.objeto_afectado }}</a></td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5">No hay eventos de auditoría.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

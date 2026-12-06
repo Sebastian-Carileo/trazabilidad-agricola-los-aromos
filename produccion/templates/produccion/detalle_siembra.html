@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Detalle de siembra</title></head>
+<body>
+    <h1>{{ siembra.cultivo }} - {{ siembra.lote }}</h1>
+    <p>Fecha: {{ siembra.fecha_siembra }}</p>
+    <p>Cantidad: {{ siembra.cantidad_sembrada }} {{ siembra.unidad_medida }}</p>
+    <p>Usuario: {{ siembra.usuario }}</p>
+    <h2>Cosecha</h2>
+    {% if siembra.cosecha %}
+        <p>Fecha: {{ siembra.cosecha.fecha_cosecha }}</p>
+        <p>Cantidad: {{ siembra.cosecha.cantidad_cosechada }} {{ siembra.cosecha.unidad_medida }}</p>
+    {% else %}
+        <p>Aún no tiene cosecha registrada.</p>
+    {% endif %}
+    <a href="{% url 'produccion:historial' %}">Volver</a>
+</body>
+</html>

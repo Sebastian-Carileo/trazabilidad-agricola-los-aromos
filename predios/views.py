@@ -1,12 +1,46 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from .forms import LoteForm, PredioForm, SectorForm
-from .models import Predio, Sector
-from .services import crear_lote, crear_predio, crear_sector
+from .models import Lote, Predio, Sector
+from .services import (
+    actualizar_lote,
+    actualizar_predio,
+    actualizar_sector,
+    crear_lote,
+    crear_predio,
+    crear_sector,
+)
+
+
+@login_required(login_url="/admin/login/")
+def dashboard_view(request):
+    return render(
+        request,
+        "predios/dashboard.html",
+        {
+            "total_predios": Predio.objects.count(),
+            "total_sectores": Sector.objects.count(),
+            "total_lotes": Lote.objects.count(),
+        },
+    )
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("predios.view_predio", raise_exception=True)
+def lista_predios_view(request):
+    consulta = request.GET.get("q", "").strip()
+    predios = Predio.objects.prefetch_related("sector_set__lote_set")
+    if consulta:
+        predios = predios.filter(nombre__icontains=consulta)
+    return render(
+        request,
+        "predios/lista.html",
+        {"predios": predios, "consulta": consulta},
+    )
 
 
 @login_required(login_url="/admin/login/")
@@ -108,4 +142,84 @@ def crear_lote_view(request):
         request,
         "predios/formulario.html",
         {"form": form, "titulo": "Crear lote", "boton": "Crear lote"},
+    )
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("predios.change_predio", raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def editar_predio_view(request, predio_id):
+    predio = get_object_or_404(Predio, pk=predio_id)
+    form = PredioForm(request.POST or None, instance=predio)
+    if request.method == "POST" and form.is_valid():
+        try:
+            actualizar_predio(
+                request.user,
+                predio,
+                form.cleaned_data["nombre"],
+                form.cleaned_data["superficie_total"],
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, "El predio se actualizó correctamente.")
+            return redirect("predios:lista_predios")
+    return render(
+        request,
+        "predios/formulario.html",
+        {"form": form, "titulo": "Editar predio", "boton": "Guardar cambios"},
+    )
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("predios.change_sector", raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def editar_sector_view(request, sector_id):
+    sector = get_object_or_404(Sector, pk=sector_id)
+    form = SectorForm(request.POST or None, instance=sector)
+    if request.method == "POST" and form.is_valid():
+        try:
+            actualizar_sector(
+                request.user,
+                sector,
+                form.cleaned_data["predio"],
+                form.cleaned_data["nombre"],
+                form.cleaned_data["superficie"],
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, "El sector se actualizó correctamente.")
+            return redirect("predios:lista_predios")
+    return render(
+        request,
+        "predios/formulario.html",
+        {"form": form, "titulo": "Editar sector", "boton": "Guardar cambios"},
+    )
+
+
+@login_required(login_url="/admin/login/")
+@permission_required("predios.change_lote", raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def editar_lote_view(request, lote_id):
+    lote = get_object_or_404(Lote, pk=lote_id)
+    form = LoteForm(request.POST or None, instance=lote)
+    if request.method == "POST" and form.is_valid():
+        try:
+            actualizar_lote(
+                request.user,
+                lote,
+                form.cleaned_data["sector"],
+                form.cleaned_data["nombre"],
+                form.cleaned_data["superficie"],
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, "El lote se actualizó correctamente.")
+            return redirect("predios:lista_predios")
+    return render(
+        request,
+        "predios/formulario.html",
+        {"form": form, "titulo": "Editar lote", "boton": "Guardar cambios"},
     )

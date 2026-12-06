@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Usuarios</title>
+</head>
+<body>
+    <h1>Usuarios</h1>
+    {% if messages %}
+        <ul>
+            {% for message in messages %}
+                <li>{{ message }}</li>
+            {% endfor %}
+        </ul>
+    {% endif %}
+    {% if perms.usuarios.add_usuario %}
+        <a href="{% url 'usuarios:nuevo' %}">Crear usuario</a>
+    {% endif %}
+    <form method="get">
+        <input type="search" name="q" value="{{ consulta }}" placeholder="Usuario o RUT">
+        <button type="submit">Buscar</button>
+    </form>
+    <table>
+        <thead>
+            <tr><th>Usuario</th><th>RUT</th><th>Nombre</th><th>Estado</th><th>Acciones</th></tr>
+        </thead>
+        <tbody>
+            {% for usuario in usuarios %}
+                <tr>
+                    <td><a href="{% url 'usuarios:detalle' usuario.pk %}">{{ usuario.username }}</a></td>
+                    <td>{{ usuario.rut }}</td>
+                    <td>{{ usuario.first_name }} {{ usuario.last_name }}</td>
+                    <td>{% if usuario.is_active %}Activo{% else %}Inactivo{% endif %}</td>
+                    <td>
+                        {% if perms.usuarios.change_usuario %}
+                            <a href="{% url 'usuarios:editar' usuario.pk %}">Editar</a>
+                            <a href="{% url 'usuarios:contrasena' usuario.pk %}">Contraseña</a>
+                        {% endif %}
+                        {% if usuario.is_active and perms.usuarios.desactivar_usuario %}
+                            <form method="post" action="{% url 'usuarios:desactivar' usuario.pk %}">
+                                {% csrf_token %}<button type="submit">Desactivar</button>
+                            </form>
+                        {% elif not usuario.is_active and perms.usuarios.activar_usuario %}
+                            <form method="post" action="{% url 'usuarios:activar' usuario.pk %}">
+                                {% csrf_token %}<button type="submit">Activar</button>
+                            </form>
+                        {% endif %}
+                        {% if perms.usuarios.asignar_rol %}
+                            <a href="{% url 'usuarios:asignar_rol' usuario.pk %}">Rol</a>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="5">No hay usuarios registrados.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

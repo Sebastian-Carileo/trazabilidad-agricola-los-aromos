@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Predios</title></head>
+<body>
+    <h1>Predios</h1>
+    <a href="{% url 'predios:dashboard' %}">Inicio</a>
+    {% if perms.predios.add_predio %}<a href="{% url 'predios:nuevo_predio' %}">Nuevo predio</a>{% endif %}
+    <form method="get"><input name="q" value="{{ consulta }}" placeholder="Buscar predio"><button>Buscar</button></form>
+    {% for predio in predios %}
+        <article>
+            <h2>{{ predio.nombre }} - {{ predio.superficie_total }} m²</h2>
+            {% if perms.predios.change_predio %}<a href="{% url 'predios:editar_predio' predio.pk %}">Editar predio</a>{% endif %}
+            {% for sector in predio.sector_set.all %}
+                <h3>{{ sector.nombre }} - {{ sector.superficie }} m²</h3>
+                {% if perms.predios.change_sector %}<a href="{% url 'predios:editar_sector' sector.pk %}">Editar sector</a>{% endif %}
+                <ul>
+                    {% for lote in sector.lote_set.all %}
+                        <li>{{ lote.nombre }} - {{ lote.superficie }} m²
+                            {% if perms.predios.change_lote %}<a href="{% url 'predios:editar_lote' lote.pk %}">Editar lote</a>{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endfor %}
+        </article>
+    {% empty %}
+        <p>No hay predios registrados.</p>
+    {% endfor %}
+</body>
+</html>

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Inicio</title></head>
+<body>
+    <h1>Trazabilidad agrícola</h1>
+    <nav>
+        {% if perms.predios.view_predio %}<a href="{% url 'predios:lista_predios' %}">Predios</a>{% endif %}
+        {% if perms.usuarios.view_usuario %}<a href="{% url 'usuarios:lista' %}">Usuarios</a>{% endif %}
+        {% if perms.produccion.view_historial_productivo %}<a href="{% url 'produccion:historial' %}">Producción</a>{% endif %}
+        {% if perms.auditoria.view_auditoria %}<a href="{% url 'auditoria:lista' %}">Auditoría</a>{% endif %}
+        <a href="{% url 'logout' %}">Cerrar sesión</a>
+    </nav>
+    <section>
+        <p>Predios: {{ total_predios }}</p>
+        <p>Sectores: {{ total_sectores }}</p>
+        <p>Lotes: {{ total_lotes }}</p>
+    </section>
+</body>
+</html>

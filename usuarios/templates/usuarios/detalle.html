@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="es">
+<head><meta charset="utf-8"><title>Detalle de usuario</title></head>
+<body>
+    <h1>{{ usuario.username }}</h1>
+    <p>RUT: {{ usuario.rut }}</p>
+    <p>Nombre: {{ usuario.first_name }} {{ usuario.last_name }}</p>
+    <p>Correo: {{ usuario.email }}</p>
+    <p>Estado: {% if usuario.is_active %}Activo{% else %}Inactivo{% endif %}</p>
+    <p>Roles:
+        {% for grupo in usuario.groups.all %}{{ grupo.name }}{% if not forloop.last %}, {% endif %}{% empty %}Sin rol{% endfor %}
+    </p>
+    <a href="{% url 'usuarios:lista' %}">Volver</a>
+</body>
+</html>

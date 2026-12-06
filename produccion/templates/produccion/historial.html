@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <title>Historial productivo</title>
+</head>
+<body>
+    <h1>Historial productivo</h1>
+    <a href="{% url 'predios:dashboard' %}">Inicio</a>
+    {% if perms.produccion.add_siembra %}
+        <a href="{% url 'produccion:nueva_siembra' %}">Registrar siembra</a>
+    {% endif %}
+    {% if perms.produccion.add_cosecha %}
+        <a href="{% url 'produccion:nueva_cosecha' %}">Registrar cosecha</a>
+    {% endif %}
+    {% if perms.produccion.exportar_reporte_productividad %}
+        <a href="{% url 'produccion:exportar' %}">Exportar CSV</a>
+    {% endif %}
+    {% if perms.produccion.view_cultivo %}<a href="{% url 'produccion:cultivos' %}">Cultivos</a>{% endif %}
+    {% if perms.produccion.view_unidadmedida %}<a href="{% url 'produccion:unidades' %}">Unidades</a>{% endif %}
+    <form method="get">
+        <input type="search" name="q" value="{{ consulta }}" placeholder="Cultivo">
+        <button type="submit">Buscar</button>
+    </form>
+    <h2>Siembras</h2>
+    <table>
+        <thead><tr><th>Fecha</th><th>Cultivo</th><th>Lote</th><th>Cantidad</th><th>Usuario</th><th>Acciones</th></tr></thead>
+        <tbody>
+            {% for siembra in siembras %}
+                <tr>
+                    <td>{{ siembra.fecha_siembra }}</td>
+                    <td>{{ siembra.cultivo }}</td>
+                    <td>{{ siembra.lote }}</td>
+                    <td>{{ siembra.cantidad_sembrada }} {{ siembra.unidad_medida }}</td>
+                    <td>{{ siembra.usuario }}</td>
+                    <td>
+                        <a href="{% url 'produccion:detalle_siembra' siembra.pk %}">Detalle</a>
+                        {% if perms.produccion.change_siembra %}<a href="{% url 'produccion:editar_siembra' siembra.pk %}">Editar</a>{% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6">No hay siembras registradas.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    <h2>Cosechas</h2>
+    <table>
+        <thead><tr><th>Fecha</th><th>Cultivo</th><th>Lote</th><th>Cantidad</th><th>Usuario</th><th>Acciones</th></tr></thead>
+        <tbody>
+            {% for cosecha in cosechas %}
+                <tr>
+                    <td>{{ cosecha.fecha_cosecha }}</td>
+                    <td>{{ cosecha.siembra.cultivo }}</td>
+                    <td>{{ cosecha.siembra.lote }}</td>
+                    <td>{{ cosecha.cantidad_cosechada }} {{ cosecha.unidad_medida }}</td>
+                    <td>{{ cosecha.usuario }}</td>
+                    <td>
+                        {% if perms.produccion.change_cosecha %}
+                            <a href="{% url 'produccion:editar_cosecha' cosecha.pk %}">Editar</a>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6">No hay cosechas registradas.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</body>
+</html>

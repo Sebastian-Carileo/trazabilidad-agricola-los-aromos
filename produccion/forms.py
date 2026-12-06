@@ -1,7 +1,19 @@
 from django import forms
 from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
 
-from .models import Cosecha, Siembra, UnidadMedida, UnidadPermitida
+from .models import Cosecha, Cultivo, Siembra, UnidadMedida, UnidadPermitida
+
+
+class CultivoForm(forms.ModelForm):
+    class Meta:
+        model = Cultivo
+        fields = ["nombre"]
+
+
+class UnidadMedidaForm(forms.ModelForm):
+    class Meta:
+        model = UnidadMedida
+        fields = ["nombre"]
 
 
 def _opciones_para_etapa(etapa, cultivo_id=None):
@@ -84,6 +96,67 @@ class SiembraForm(forms.ModelForm):
 
     class Media:
         js = ("produccion/admin/unidades_por_contexto.js",)
+
+
+class SiembraRegistroForm(forms.ModelForm):
+    class Meta:
+        model = Siembra
+        fields = ["lote", "cultivo", "unidad_medida", "fecha_siembra", "cantidad_sembrada"]
+        labels = {
+            "lote": "Lote",
+            "cultivo": "Cultivo",
+            "unidad_medida": "Unidad de medida",
+            "fecha_siembra": "Fecha de siembra",
+            "cantidad_sembrada": "Cantidad sembrada",
+        }
+        widgets = {"fecha_siembra": forms.DateInput(attrs={"type": "date"})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        cultivo_id = _id_desde_valor(
+            self.data.get("cultivo")
+            or self.initial.get("cultivo")
+            or getattr(self.instance, "cultivo_id", None)
+        )
+        unidades, _ = _opciones_para_etapa(
+            UnidadPermitida.Etapa.SIEMBRA,
+            cultivo_id,
+        )
+        self.fields["unidad_medida"].queryset = unidades
+
+
+class CosechaRegistroForm(forms.ModelForm):
+    class Meta:
+        model = Cosecha
+        fields = ["siembra", "unidad_medida", "fecha_cosecha", "cantidad_cosechada"]
+        labels = {
+            "siembra": "Siembra activa",
+            "unidad_medida": "Unidad de medida",
+            "fecha_cosecha": "Fecha de cosecha",
+            "cantidad_cosechada": "Cantidad cosechada",
+        }
+        widgets = {"fecha_cosecha": forms.DateInput(attrs={"type": "date"})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["siembra"].queryset = Siembra.objects.filter(cosecha__isnull=True)
+        siembra_id = _id_desde_valor(
+            self.data.get("siembra")
+            or self.initial.get("siembra")
+            or getattr(self.instance, "siembra_id", None)
+        )
+        cultivo_id = None
+        if siembra_id:
+            cultivo_id = (
+                Siembra.objects.filter(pk=siembra_id)
+                .values_list("cultivo_id", flat=True)
+                .first()
+            )
+        unidades, _ = _opciones_para_etapa(
+            UnidadPermitida.Etapa.COSECHA,
+            cultivo_id,
+        )
+        self.fields["unidad_medida"].queryset = unidades
 
 
 class CosechaForm(forms.ModelForm):
