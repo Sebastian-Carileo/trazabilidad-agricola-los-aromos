@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Acción necesaria</title>
+</head>
+<body>
+    <main>
+        <h1>Aún no puedes crear {{ entidad }}</h1>
+        <p>Primero debes crear al menos {{ requisito }}. Después podrás continuar.</p>
+        {% if url_creacion %}
+            <a href="{% url url_creacion %}">{{ texto_enlace }}</a>
+        {% else %}
+            <p>Solicita a una persona administradora que cree {{ requisito }} primero.</p>
+        {% endif %}
+    </main>
+</body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ titulo }}</title>
+</head>
+<body>
+    <main>
+        <h1>{{ titulo }}</h1>
+
+        {% if messages %}
+            <ul aria-live="polite">
+                {% for message in messages %}
+                    <li>{{ message }}</li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+
+        {% if form.errors %}
+            <p role="alert">No se pudo guardar. Revisa los campos indicados y vuelve a intentarlo.</p>
+        {% endif %}
+
+        <form method="post">
+            {% csrf_token %}
+            {{ form.as_p }}
+            <button type="submit">{{ boton }}</button>
+        </form>
+    </main>
+</body>
+</html>

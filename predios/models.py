@@ -22,9 +22,7 @@ class Predio(models.Model):
         return self.nombre
 
     def clean(self):
-
-        if self.superficie_total <= 0:
-
+        if self.superficie_total is not None and self.superficie_total <= 0:
             raise ValidationError("La superficie total del predio debe ser mayor a 0.")
 
     def save(self, *args, **kwargs):
@@ -55,20 +53,24 @@ class Sector(models.Model):
         return f"{self.predio.nombre} - {self.nombre}"
 
     def clean(self):
-
-        if self.superficie <= 0:
-
+        if self.superficie is not None and self.superficie <= 0:
             raise ValidationError("La superficie del sector debe ser mayor a 0.")
 
+        if self.predio_id is None or self.superficie is None:
+            return
+
+        predio = Predio.objects.filter(pk=self.predio_id).first()
+        if predio is None:
+            return
+
         superficie_ocupada = (
-            Sector.objects.filter(predio=self.predio)
+            Sector.objects.filter(predio_id=self.predio_id)
             .exclude(pk=self.pk)
             .aggregate(total=Sum("superficie"))["total"]
             or 0
         )
 
-        if (superficie_ocupada + self.superficie) > self.predio.superficie_total:
-
+        if (superficie_ocupada + self.superficie) > predio.superficie_total:
             raise ValidationError(
                 "La suma de superficies de los sectores no puede superar la superficie total del predio."
             )
@@ -105,20 +107,24 @@ class Lote(models.Model):
         )
 
     def clean(self):
-
-        if self.superficie <= 0:
-
+        if self.superficie is not None and self.superficie <= 0:
             raise ValidationError("La superficie del lote debe ser mayor a 0.")
 
+        if self.sector_id is None or self.superficie is None:
+            return
+
+        sector = Sector.objects.filter(pk=self.sector_id).first()
+        if sector is None:
+            return
+
         superficie_ocupada = (
-            Lote.objects.filter(sector=self.sector)
+            Lote.objects.filter(sector_id=self.sector_id)
             .exclude(pk=self.pk)
             .aggregate(total=Sum("superficie"))["total"]
             or 0
         )
 
-        if (superficie_ocupada + self.superficie) > self.sector.superficie:
-
+        if (superficie_ocupada + self.superficie) > sector.superficie:
             raise ValidationError(
                 "La suma de superficies de los lotes no puede superar la superficie total del sector."
             )

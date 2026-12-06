@@ -1,10 +1,12 @@
 from django.test import TestCase
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
+from django.urls import reverse
 
 from auditoria.models import Auditoria
 from usuarios.models import Usuario
 
+from .models import Lote, Predio, Sector
 from .services import (
     actualizar_lote,
     actualizar_predio,
@@ -140,3 +142,105 @@ class PrediosAuditTests(TestCase):
         self.assertFalse(
             Auditoria.objects.filter(objeto_afectado="Predio no autorizado").exists()
         )
+
+
+class PrediosCreationViewTests(TestCase):
+    def setUp(self):
+        usuario = Usuario.objects.create_user(
+            username="predios-view-test",
+            password="test-password",
+            rut="32345678-9",
+        )
+        usuario.groups.add(Group.objects.get(name="Supervisor"))
+        self.client.force_login(usuario)
+
+    def test_crear_sector_sin_predios_explica_que_debe_crear_uno(self):
+        response = self.client.get(reverse("predios:nuevo_sector"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Aún no puedes crear un sector")
+        self.assertContains(response, "Primero debes crear al menos un predio.")
+        self.assertContains(response, reverse("predios:nuevo_predio"))
+
+    def test_crear_lote_sin_sectores_muestra_el_requisito_previo(self):
+        Predio.objects.create(nombre="Predio Norte", superficie_total=100)
+
+        response = self.client.get(reverse("predios:nuevo_lote"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Aún no puedes crear un lote")
+        self.assertContains(response, "Primero debes crear al menos un sector.")
+        self.assertContains(response, reverse("predios:nuevo_sector"))
+
+    def test_formulario_muestra_errores_amigables_si_faltan_campos(self):
+        response = self.client.post(reverse("predios:nuevo_predio"), {})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ingresa el nombre del predio.")
+        self.assertContains(response, "Ingresa la superficie total del predio.")
+        self.assertFalse(Predio.objects.exists())
+
+    def test_sector_sin_predio_muestra_error_en_el_campo(self):
+        Predio.objects.create(nombre="Predio Norte", superficie_total=100)
+
+        response = self.client.post(
+            reverse("predios:nuevo_sector"),
+            {"nombre": "Sector A", "superficie": "50"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "Selecciona el predio al que pertenece este sector.",
+        )
+        self.assertFalse(Sector.objects.exists())
+
+    def test_lote_sin_sector_muestra_error_en_el_campo(self):
+        predio = Predio.objects.create(nombre="Predio Norte", superficie_total=100)
+        Sector.objects.create(predio=predio, nombre="Sector A", superficie=50)
+
+        response = self.client.post(
+            reverse("predios:nuevo_lote"),
+            {"nombre": "Lote 1", "superficie": "25"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(
+            response,
+            "Selecciona el sector al que pertenece este lote.",
+        )
+        self.assertFalse(Lote.objects.exists())
+
+    def test_crear_predio_sector_y_lote_con_datos_validos(self):
+        response = self.client.post(
+            reverse("predios:nuevo_predio"),
+            {"nombre": "Predio Norte", "superficie_total": "100"},
+            follow=True,
+        )
+        self.assertContains(response, "El predio se creó correctamente.")
+        predio = Predio.objects.get(nombre="Predio Norte")
+
+        response = self.client.post(
+            reverse("predios:nuevo_sector"),
+            {
+                "predio": predio.pk,
+                "nombre": "Sector A",
+                "superficie": "50",
+            },
+            follow=True,
+        )
+        self.assertContains(response, "El sector se creó correctamente.")
+        sector = Sector.objects.get(nombre="Sector A")
+
+        response = self.client.post(
+            reverse("predios:nuevo_lote"),
+            {
+                "sector": sector.pk,
+                "nombre": "Lote 1",
+                "superficie": "25",
+            },
+            follow=True,
+        )
+
+        self.assertContains(response, "El lote se creó correctamente.")
+        self.assertTrue(Lote.objects.filter(nombre="Lote 1", sector=sector).exists())
