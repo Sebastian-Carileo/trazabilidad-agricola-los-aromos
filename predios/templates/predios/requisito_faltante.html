@@ -1,19 +1,49 @@
+{% load static %}
 <!doctype html>
-<html lang="es">
+<html lang="es-cl">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Acción necesaria</title>
+    <meta name="theme-color" content="#183c2d">
+    <title>Acción necesaria | Agrícola Los Aromos</title>
+    <link rel="stylesheet" href="{% static 'predios/css/formularios.css' %}">
 </head>
 <body>
-    <main>
-        <h1>Aún no puedes crear {{ entidad }}</h1>
-        <p>Primero debes crear al menos {{ requisito }}. Después podrás continuar.</p>
-        {% if url_creacion %}
-            <a href="{% url url_creacion %}">{{ texto_enlace }}</a>
-        {% else %}
-            <p>Solicita a una persona administradora que cree {{ requisito }} primero.</p>
-        {% endif %}
-    </main>
+    <div class="app-shell">
+        <header class="site-header">
+            <div class="brand">
+                <span class="brand__mark" aria-hidden="true">LA</span>
+                <span class="brand__text">
+                    <strong>Agrícola Los Aromos</strong>
+                    <span>Trazabilidad agrícola</span>
+                </span>
+            </div>
+            <span class="site-header__label">Gestión de predios</span>
+        </header>
+
+        <main class="main-content main-content--centered">
+            <section class="prerequisite-card" aria-labelledby="page-title">
+                <span class="prerequisite-card__icon" aria-hidden="true">!</span>
+                <p class="eyebrow">Paso previo necesario</p>
+                <h1 id="page-title">Aún no puedes crear {{ entidad }}</h1>
+                <p class="prerequisite-card__text">
+                    Primero debes crear al menos {{ requisito }}. Después podrás continuar.
+                </p>
+                {% if url_creacion %}
+                    <a class="primary-button primary-button--link"
+                       href="{% url url_creacion %}">{{ texto_enlace }}</a>
+                {% else %}
+                    <p class="permission-note" role="status">
+                        Solicita a una persona administradora que cree {{ requisito }} primero.
+                    </p>
+                {% endif %}
+            </section>
+        </main>
+
+        <footer class="site-footer">
+            <span>Agrícola Los Aromos</span>
+            <span>Sistema de trazabilidad</span>
+        </footer>
+    </div>
 </body>
 </html>
