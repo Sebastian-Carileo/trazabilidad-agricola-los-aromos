@@ -1,11 +1,14 @@
 from django.test import TestCase
 from django.contrib.auth.models import Group
+from django.core.exceptions import ValidationError
+from django.urls import reverse
 
 from auditoria.models import Auditoria
 from predios.services import crear_lote, crear_predio, crear_sector
 from usuarios.models import Usuario
 
-from .models import Cultivo, UnidadMedida
+from .forms import CosechaForm, SiembraForm
+from .models import Cosecha, Cultivo, Siembra, UnidadMedida, UnidadPermitida
 from .services import (
     actualizar_cosecha,
     actualizar_cultivo,
@@ -29,15 +32,16 @@ class ProduccionAuditTests(TestCase):
         predio = crear_predio(self.usuario, "Predio Norte", 100)
         sector = crear_sector(self.usuario, predio, "Sector A", 50)
         self.lote = crear_lote(self.usuario, sector, "Lote 1", 25)
-        self.cultivo = Cultivo.objects.create(nombre="Tomate")
-        self.unidad_medida = UnidadMedida.objects.create(nombre="kg")
+        self.cultivo = Cultivo.objects.get(nombre="Tomate")
+        self.unidad_siembra = UnidadMedida.objects.get(nombre="Plantín (unidad)")
+        self.unidad_cosecha = UnidadMedida.objects.get(nombre="Kilogramos (kg)")
 
     def test_registrar_siembra_guarda_su_id_en_auditoria(self):
         siembra = registrar_siembra(
             self.usuario,
             self.lote,
             self.cultivo,
-            self.unidad_medida,
+            self.unidad_siembra,
             10,
             "2026-01-01",
         )
@@ -61,7 +65,7 @@ class ProduccionAuditTests(TestCase):
             self.usuario,
             self.lote,
             self.cultivo,
-            self.unidad_medida,
+            self.unidad_siembra,
             10,
             "2026-01-01",
         )
@@ -69,7 +73,7 @@ class ProduccionAuditTests(TestCase):
         cosecha = registrar_cosecha(
             self.usuario,
             siembra,
-            self.unidad_medida,
+            self.unidad_cosecha,
             5,
             "2026-02-01",
         )
@@ -98,11 +102,16 @@ class ProduccionAuditTests(TestCase):
         sector = crear_sector(self.usuario, predio, nombre_sector, 50)
         lote = crear_lote(self.usuario, sector, nombre_lote, 25)
         cultivo = Cultivo.objects.create(nombre=nombre_cultivo)
+        UnidadPermitida.objects.create(
+            cultivo=cultivo,
+            unidad_medida=self.unidad_siembra,
+            etapa=UnidadPermitida.Etapa.SIEMBRA,
+        )
         siembra = registrar_siembra(
             self.usuario,
             lote,
             cultivo,
-            self.unidad_medida,
+            self.unidad_siembra,
             10,
             "2026-01-01",
         )
@@ -127,10 +136,10 @@ class ProduccionAuditTests(TestCase):
             rut="88765432-1",
         )
         administrador.groups.add(Group.objects.get(name="Administrador"))
-        cultivo = crear_cultivo(administrador, "Papa")
+        cultivo = crear_cultivo(administrador, "Cultivo de prueba")
         unidad = crear_unidad_medida(administrador, "saco")
 
-        actualizar_cultivo(administrador, cultivo, "Papa rosada")
+        actualizar_cultivo(administrador, cultivo, "Cultivo actualizado")
         actualizar_unidad_medida(administrador, unidad, "caja")
 
         self.assertTrue(
@@ -156,7 +165,7 @@ class ProduccionAuditTests(TestCase):
                 tipo_objeto="CULTIVO",
                 objeto_id=cultivo.pk,
             ).objeto_afectado,
-            "Papa rosada",
+            "Cultivo actualizado",
         )
         self.assertEqual(
             Auditoria.objects.get(
@@ -173,7 +182,7 @@ class ProduccionAuditTests(TestCase):
             self.usuario,
             self.lote,
             self.cultivo,
-            self.unidad_medida,
+            self.unidad_siembra,
             10,
             "2026-01-01",
         )
@@ -183,7 +192,7 @@ class ProduccionAuditTests(TestCase):
             siembra,
             self.lote,
             self.cultivo,
-            self.unidad_medida,
+            self.unidad_siembra,
             12,
             "2026-01-02",
         )
@@ -207,14 +216,14 @@ class ProduccionAuditTests(TestCase):
             self.usuario,
             self.lote,
             self.cultivo,
-            self.unidad_medida,
+            self.unidad_siembra,
             10,
             "2026-01-01",
         )
         cosecha = registrar_cosecha(
             self.usuario,
             siembra,
-            self.unidad_medida,
+            self.unidad_cosecha,
             5,
             "2026-02-01",
         )
@@ -223,7 +232,7 @@ class ProduccionAuditTests(TestCase):
             self.usuario,
             cosecha,
             siembra,
-            self.unidad_medida,
+            self.unidad_cosecha,
             8,
             "2026-02-02",
         )
@@ -241,3 +250,204 @@ class ProduccionAuditTests(TestCase):
         self.assertIn("8", auditoria.valor_nuevo)
         self.assertIn("2026-02-01", auditoria.valor_anterior)
         self.assertIn("2026-02-02", auditoria.valor_nuevo)
+
+    def test_siembra_rechaza_unidad_no_permitida_para_el_cultivo(self):
+        with self.assertRaises(ValidationError):
+            registrar_siembra(
+                self.usuario,
+                self.lote,
+                self.cultivo,
+                self.unidad_cosecha,
+                10,
+                "2026-01-01",
+            )
+
+        self.assertFalse(Siembra.objects.filter(lote=self.lote).exists())
+
+    def test_papa_rechaza_unidad_cabeza(self):
+        papa = Cultivo.objects.get(nombre="Papa")
+        unidad_cabeza = UnidadMedida.objects.get(nombre="Unidad (cabeza)")
+
+        with self.assertRaises(ValidationError):
+            registrar_siembra(
+                self.usuario,
+                self.lote,
+                papa,
+                unidad_cabeza,
+                10,
+                "2026-01-01",
+            )
+
+        self.assertFalse(Siembra.objects.filter(lote=self.lote).exists())
+
+    def test_cosecha_rechaza_unidad_permitida_solo_para_siembra(self):
+        siembra = registrar_siembra(
+            self.usuario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+
+        with self.assertRaises(ValidationError):
+            registrar_cosecha(
+                self.usuario,
+                siembra,
+                self.unidad_siembra,
+                5,
+                "2026-02-01",
+            )
+
+        self.assertFalse(Cosecha.objects.filter(siembra=siembra).exists())
+
+    def test_cultivo_sin_unidades_de_siembra_no_admite_siembra(self):
+        cultivo_sin_matriz = Cultivo.objects.create(nombre="Cultivo sin matriz")
+
+        with self.assertRaises(ValidationError):
+            registrar_siembra(
+                self.usuario,
+                self.lote,
+                cultivo_sin_matriz,
+                self.unidad_siembra,
+                10,
+                "2026-01-01",
+            )
+
+        self.assertFalse(Siembra.objects.filter(lote=self.lote).exists())
+
+    def test_unidades_de_siembra_especificas_estan_disponibles(self):
+        unidad_densidad = UnidadMedida.objects.get(
+            nombre="Plantas por metro cuadrado (plantas/m²)"
+        )
+        for nombre in ("Cerezas", "Uva de mesa y vino"):
+            cultivo = Cultivo.objects.get(nombre=nombre)
+            form = SiembraForm(data={"cultivo": cultivo.pk})
+            self.assertEqual(
+                list(
+                    form.fields["unidad_medida"].queryset.values_list(
+                        "nombre", flat=True
+                    )
+                ),
+                [unidad_densidad.nombre],
+            )
+
+        for nombre in ("Choclo", "Trigo, maíz y avena"):
+            cultivo = Cultivo.objects.get(nombre=nombre)
+            form = SiembraForm(data={"cultivo": cultivo.pk})
+            self.assertEqual(
+                set(
+                    form.fields["unidad_medida"].queryset.values_list(
+                        "nombre", flat=True
+                    )
+                ),
+                {"Gramos (g) de semilla", "Kilogramos (kg)"},
+            )
+
+    def test_cerezas_acepta_la_nueva_unidad_de_densidad(self):
+        cultivo = Cultivo.objects.get(nombre="Cerezas")
+        unidad = UnidadMedida.objects.get(
+            nombre="Plantas por metro cuadrado (plantas/m²)"
+        )
+
+        siembra = registrar_siembra(
+            self.usuario,
+            self.lote,
+            cultivo,
+            unidad,
+            10,
+            "2026-01-01",
+        )
+
+        self.assertEqual(siembra.unidad_medida, unidad)
+
+    def test_formulario_siembra_filtra_unidades_segun_cultivo(self):
+        form = SiembraForm(data={"cultivo": self.cultivo.pk})
+
+        self.assertTrue(
+            form.fields["unidad_medida"].queryset.filter(
+                pk=self.unidad_siembra.pk
+            ).exists()
+        )
+        self.assertFalse(
+            form.fields["unidad_medida"].queryset.filter(
+                pk=self.unidad_cosecha.pk
+            ).exists()
+        )
+
+    def test_formulario_no_ofrece_unidad_cabeza_para_papa(self):
+        papa = Cultivo.objects.get(nombre="Papa")
+        unidad_cabeza = UnidadMedida.objects.get(nombre="Unidad (cabeza)")
+        unidad_kg = UnidadMedida.objects.get(nombre="Kilogramos (kg)")
+        form = SiembraForm(data={"cultivo": papa.pk})
+
+        self.assertFalse(
+            form.fields["unidad_medida"].queryset.filter(
+                pk=unidad_cabeza.pk
+            ).exists()
+        )
+        self.assertTrue(
+            form.fields["unidad_medida"].queryset.filter(pk=unidad_kg.pk).exists()
+        )
+        self.assertIn(
+            f'data-cultivos="{papa.pk}"',
+            str(form["unidad_medida"]),
+        )
+        self.assertIn(
+            "produccion/admin/unidades_por_contexto.js",
+            form.media._js,
+        )
+
+    def test_formulario_cosecha_filtra_unidades_segun_siembra(self):
+        siembra = registrar_siembra(
+            self.usuario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+        form = CosechaForm(data={"siembra": siembra.pk})
+
+        self.assertTrue(
+            form.fields["unidad_medida"].queryset.filter(
+                pk=self.unidad_cosecha.pk
+            ).exists()
+        )
+        self.assertFalse(
+            form.fields["unidad_medida"].queryset.filter(
+                pk=self.unidad_siembra.pk
+            ).exists()
+        )
+        self.assertIn(
+            f'data-cultivo="{self.cultivo.pk}"',
+            str(form["siembra"]),
+        )
+
+    def test_admin_carga_el_filtro_dependiente_en_siembra_y_cosecha(self):
+        self.usuario.is_staff = True
+        self.usuario.is_superuser = True
+        self.usuario.save()
+        self.client.force_login(self.usuario)
+
+        response = self.client.get(reverse("admin:produccion_siembra_add"))
+        self.assertContains(
+            response,
+            "produccion/admin/unidades_por_contexto.js",
+        )
+        self.assertContains(response, "data-cultivos=")
+
+        registrar_siembra(
+            self.usuario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+        response = self.client.get(reverse("admin:produccion_cosecha_add"))
+        self.assertContains(
+            response,
+            "produccion/admin/unidades_por_contexto.js",
+        )
+        self.assertContains(response, f'data-cultivo="{self.cultivo.pk}"')

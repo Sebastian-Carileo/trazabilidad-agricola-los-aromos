@@ -16,6 +16,7 @@ Centralizar la información productiva de la agrícola mediante una plataforma w
 * Gestión de lotes.
 * Registro de siembras.
 * Registro de cosechas.
+* Validación de unidades de medida compatibles por cultivo y etapa (siembra o cosecha).
 * Historial de trazabilidad.
 * Gestión de usuarios.
 * Control de acceso basado en roles (RBAC).

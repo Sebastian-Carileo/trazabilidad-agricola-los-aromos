@@ -176,6 +176,11 @@ class UsuarioAuditTests(TestCase):
 
         self.assertTrue(administrador.permissions.filter(codename="add_usuario").exists())
         self.assertTrue(
+            administrador.permissions.filter(
+                codename="add_unidadpermitida"
+            ).exists()
+        )
+        self.assertTrue(
             administrador.permissions.filter(codename="view_auditoria").exists()
         )
         self.assertFalse(
