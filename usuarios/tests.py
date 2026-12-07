@@ -2,6 +2,7 @@ from django.test import TestCase
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
+from django.urls import reverse
 
 from auditoria.models import Auditoria
 
@@ -203,3 +204,62 @@ class UsuarioAuditTests(TestCase):
                 codename="exportar_reporte_productividad"
             ).exists()
         )
+
+
+class AccesoTests(TestCase):
+    def setUp(self):
+        self.usuario = Usuario.objects.create_user(
+            username="acceso",
+            password="Clave-segura-2026!",
+            rut="60000000-6",
+            email="acceso@example.com",
+        )
+
+    def test_login_muestra_formulario_y_hoja_de_estilos_propia(self):
+        response = self.client.get(reverse("login"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Usuario o correo")
+        self.assertContains(response, "/static/usuarios/css/login.css")
+        self.assertNotContains(response, "/admin/login/")
+
+    def test_login_acepta_nombre_de_usuario(self):
+        response = self.client.post(
+            reverse("login"),
+            {"username": "acceso", "password": "Clave-segura-2026!"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("predios:dashboard"))
+        self.assertEqual(
+            self.client.session["_auth_user_id"],
+            str(self.usuario.pk),
+        )
+
+    def test_login_acepta_correo_electronico(self):
+        response = self.client.post(
+            reverse("login"),
+            {
+                "username": "ACCESO@example.com",
+                "password": "Clave-segura-2026!",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], reverse("predios:dashboard"))
+
+    def test_login_rechaza_credenciales_incorrectas(self):
+        response = self.client.post(
+            reverse("login"),
+            {"username": "acceso", "password": "incorrecta"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Usuario o correo y contraseña incorrectos.")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_vista_protegida_redirige_al_login_del_sistema(self):
+        response = self.client.get(reverse("predios:dashboard"))
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/login/?next=/")

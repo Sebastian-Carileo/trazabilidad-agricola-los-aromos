@@ -1,8 +1,73 @@
 from django import forms
+from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import Group
 
 from .models import Usuario
 from .rbac import ROLE_PERMISSIONS
+
+
+class AccesoForm(AuthenticationForm):
+    error_messages = {
+        **AuthenticationForm.error_messages,
+        "invalid_login": "Usuario o correo y contraseña incorrectos.",
+        "inactive": "Esta cuenta está inactiva.",
+    }
+
+    username = forms.CharField(
+        label="Usuario o correo",
+        max_length=254,
+        widget=forms.TextInput(
+            attrs={
+                "autocomplete": "username",
+                "autofocus": True,
+                "placeholder": "Ingresa tu usuario o correo",
+            }
+        ),
+    )
+    password = forms.CharField(
+        label="Contraseña",
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs={
+                "autocomplete": "current-password",
+                "placeholder": "Ingresa tu contraseña",
+            }
+        ),
+    )
+
+    def clean(self):
+        identificador = self.cleaned_data.get("username")
+        password = self.cleaned_data.get("password")
+
+        if identificador and password:
+            usuario = authenticate(
+                self.request,
+                username=identificador,
+                password=password,
+            )
+            if usuario is None:
+                coincidencias = list(
+                    get_user_model()
+                    ._default_manager.filter(email__iexact=identificador)[:2]
+                )
+                if len(coincidencias) == 1:
+                    usuario = authenticate(
+                        self.request,
+                        username=coincidencias[0].get_username(),
+                        password=password,
+                    )
+
+            if usuario is None:
+                raise forms.ValidationError(
+                    self.error_messages["invalid_login"],
+                    code="invalid_login",
+                )
+
+            self.confirm_login_allowed(usuario)
+            self.user_cache = usuario
+
+        return self.cleaned_data
 
 
 class UsuarioCrearForm(forms.ModelForm):

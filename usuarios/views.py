@@ -22,7 +22,7 @@ from .services import (
 )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("usuarios.view_usuario", raise_exception=True)
 def lista_usuarios_view(request):
     usuarios = Usuario.objects.all()
@@ -38,7 +38,7 @@ def lista_usuarios_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("usuarios.view_usuario", raise_exception=True)
 def detalle_usuario_view(request, usuario_id):
     usuario = get_object_or_404(
@@ -48,7 +48,7 @@ def detalle_usuario_view(request, usuario_id):
     return render(request, "usuarios/detalle.html", {"usuario": usuario})
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("usuarios.add_usuario", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def crear_usuario_view(request):
@@ -76,7 +76,7 @@ def crear_usuario_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("usuarios.change_usuario", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def actualizar_usuario_view(request, usuario_id):
@@ -105,7 +105,7 @@ def actualizar_usuario_view(request, usuario_id):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("usuarios.change_usuario", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def cambiar_contrasena_view(request, usuario_id):
@@ -130,7 +130,7 @@ def cambiar_contrasena_view(request, usuario_id):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("usuarios.desactivar_usuario", raise_exception=True)
 @require_http_methods(["POST"])
 def desactivar_usuario_view(request, usuario_id):
@@ -144,7 +144,7 @@ def desactivar_usuario_view(request, usuario_id):
     return redirect("usuarios:lista")
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("usuarios.activar_usuario", raise_exception=True)
 @require_http_methods(["POST"])
 def activar_usuario_view(request, usuario_id):
@@ -158,7 +158,7 @@ def activar_usuario_view(request, usuario_id):
     return redirect("usuarios:lista")
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("usuarios.asignar_rol", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def asignar_rol_view(request, usuario_id):
@@ -179,7 +179,7 @@ def asignar_rol_view(request, usuario_id):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("usuarios.quitar_rol", raise_exception=True)
 @require_http_methods(["POST"])
 def quitar_rol_view(request, usuario_id):

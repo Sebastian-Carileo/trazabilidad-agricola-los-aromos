@@ -1,0 +1,92 @@
+{% load static %}
+<!doctype html>
+<html lang="es-cl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#145a32">
+    <title>Iniciar sesión | Agrícola Los Aromos</title>
+    <link rel="stylesheet" href="{% static 'usuarios/css/login.css' %}">
+</head>
+<body class="login-page">
+    <main class="login-shell">
+        <section class="login-intro" aria-labelledby="brand-title">
+            <div class="login-brand">
+                <span class="login-brand__mark" aria-hidden="true">LA</span>
+                <span>
+                    <strong id="brand-title">Agrícola Los Aromos</strong>
+                    <span>Gestión agrícola</span>
+                </span>
+            </div>
+
+            <div class="login-intro__copy">
+                <p class="login-kicker">Del campo a tu mesa</p>
+                <h1>Trazabilidad para cada etapa de producción.</h1>
+                <p>
+                    Gestiona predios, cultivos y cosechas desde una plataforma
+                    centralizada.
+                </p>
+            </div>
+
+            <svg class="login-illustration" viewBox="0 0 520 280" role="presentation">
+                <circle cx="399" cy="69" r="37" fill="#e9c66e" />
+                <path d="M0 191c81-53 164-61 248-24 93 41 163 39 272-26v139H0z"
+                      fill="#e8f0e5" />
+                <path d="M0 222c99-50 183-48 277-7 82 35 159 32 243-14v79H0z"
+                      fill="#c6d9c2" />
+                <path d="M0 251c97-40 184-36 273-2 86 33 170 29 247-7v38H0z"
+                      fill="#8fb18d" />
+                <path d="M89 237c67-31 117-30 184-4M81 255c65-25 115-24 178-1M291 239c55 19 103 20 154 1M300 257c51 14 95 14 143-1"
+                      fill="none" stroke="#fff" stroke-linecap="round" stroke-width="4" />
+                <path d="M241 183c0-28 15-48 41-56-1 25-13 47-41 56zm2 0c-19-24-18-46-5-67 16 19 23 43 5 67zm-1 1c24-14 47-13 68 2-19 15-44 19-68-2z"
+                      fill="#477c55" />
+                <path d="M241 183v44" fill="none" stroke="#477c55" stroke-linecap="round" stroke-width="5" />
+            </svg>
+
+            <p class="login-intro__footer">
+                Cultivamos con responsabilidad. Registramos cada paso.
+            </p>
+        </section>
+
+        <section class="login-panel" aria-labelledby="login-title">
+            <div class="login-box">
+                <p class="login-kicker">Portal de acceso</p>
+                <h2 id="login-title">Iniciar sesión</h2>
+                <p class="login-description">
+                    Ingresa tus credenciales para continuar.
+                </p>
+
+                {% if form.non_field_errors %}
+                    <div class="login-alert" role="alert">
+                        <span class="login-alert__icon" aria-hidden="true">!</span>
+                        <div>{{ form.non_field_errors }}</div>
+                    </div>
+                {% endif %}
+
+                <form class="login-form" method="post" action="{% url 'login' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ next }}">
+                    {% for field in form %}
+                        <div class="form-group">
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {% if field.errors %}
+                                <ul class="field-errors" role="alert">
+                                    {% for error in field.errors %}
+                                        <li>{{ error }}</li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                    <button class="btn-login" type="submit">Ingresar</button>
+                </form>
+
+                <footer class="login-footer">
+                    Agrícola Los Aromos © {% now "Y" %}
+                </footer>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

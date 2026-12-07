@@ -26,7 +26,7 @@ from .services import (
 )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("produccion.view_historial_productivo", raise_exception=True)
 def historial_productivo_view(request):
     siembras = Siembra.objects.select_related(
@@ -56,7 +56,7 @@ def historial_productivo_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("produccion.add_siembra", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def registrar_siembra_view(request):
@@ -83,7 +83,7 @@ def registrar_siembra_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("produccion.add_cosecha", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def registrar_cosecha_view(request):
@@ -109,7 +109,7 @@ def registrar_cosecha_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("produccion.change_siembra", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def editar_siembra_view(request, siembra_id):
@@ -138,7 +138,7 @@ def editar_siembra_view(request, siembra_id):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("produccion.change_cosecha", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def editar_cosecha_view(request, cosecha_id):
@@ -166,7 +166,7 @@ def editar_cosecha_view(request, cosecha_id):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("produccion.view_siembra", raise_exception=True)
 def detalle_siembra_view(request, siembra_id):
     siembra = get_object_or_404(
@@ -181,7 +181,7 @@ def detalle_siembra_view(request, siembra_id):
     return render(request, "produccion/detalle_siembra.html", {"siembra": siembra})
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("produccion.view_cultivo", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def gestionar_cultivos_view(request):
@@ -206,7 +206,7 @@ def gestionar_cultivos_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("produccion.view_unidadmedida", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def gestionar_unidades_view(request):
@@ -231,7 +231,7 @@ def gestionar_unidades_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("produccion.change_cultivo", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def editar_cultivo_view(request, cultivo_id):
@@ -252,7 +252,7 @@ def editar_cultivo_view(request, cultivo_id):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("produccion.change_unidadmedida", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def editar_unidad_view(request, unidad_id):
@@ -273,7 +273,7 @@ def editar_unidad_view(request, unidad_id):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("produccion.exportar_reporte_productividad", raise_exception=True)
 def exportar_productividad_view(request):
     response = HttpResponse(content_type="text/csv")

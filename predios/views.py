@@ -16,7 +16,7 @@ from .services import (
 )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 def dashboard_view(request):
     return render(
         request,
@@ -29,7 +29,7 @@ def dashboard_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("predios.view_predio", raise_exception=True)
 def lista_predios_view(request):
     consulta = request.GET.get("q", "").strip()
@@ -43,7 +43,7 @@ def lista_predios_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("predios.add_predio", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def crear_predio_view(request):
@@ -64,7 +64,7 @@ def crear_predio_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("predios.add_sector", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def crear_sector_view(request):
@@ -101,7 +101,7 @@ def crear_sector_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("predios.add_lote", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def crear_lote_view(request):
@@ -145,7 +145,7 @@ def crear_lote_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("predios.change_predio", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def editar_predio_view(request, predio_id):
@@ -171,7 +171,7 @@ def editar_predio_view(request, predio_id):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("predios.change_sector", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def editar_sector_view(request, sector_id):
@@ -198,7 +198,7 @@ def editar_sector_view(request, sector_id):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("predios.change_lote", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def editar_lote_view(request, lote_id):

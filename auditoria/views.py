@@ -4,7 +4,7 @@ from django.shortcuts import get_object_or_404, render
 from .models import Auditoria
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("auditoria.view_auditoria", raise_exception=True)
 def lista_auditoria_view(request):
     auditorias = Auditoria.objects.select_related("usuario")
@@ -40,7 +40,7 @@ def lista_auditoria_view(request):
     )
 
 
-@login_required(login_url="/admin/login/")
+@login_required
 @permission_required("auditoria.view_auditoria", raise_exception=True)
 def detalle_auditoria_view(request, auditoria_id):
     evento = get_object_or_404(
