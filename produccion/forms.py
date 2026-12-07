@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
+from django.db.models import Q
 
 from .models import Cosecha, Cultivo, Siembra, UnidadMedida, UnidadPermitida
 
@@ -113,16 +114,22 @@ class SiembraRegistroForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        cultivo_id = _id_desde_valor(
-            self.data.get("cultivo")
-            or self.initial.get("cultivo")
-            or getattr(self.instance, "cultivo_id", None)
+        unidades, cultivos_por_unidad = _opciones_para_etapa(
+            UnidadPermitida.Etapa.SIEMBRA
         )
-        unidades, _ = _opciones_para_etapa(
-            UnidadPermitida.Etapa.SIEMBRA,
-            cultivo_id,
+        unidad_field = self.fields["unidad_medida"]
+        unidad_field.queryset = unidades
+        _reemplazar_widget_select(
+            unidad_field,
+            _UnidadMedidaSelect(
+                cultivos_por_unidad,
+                attrs=dict(_widget_de_campo(unidad_field).attrs),
+                choices=unidad_field.choices,
+            ),
         )
-        self.fields["unidad_medida"].queryset = unidades
+
+    class Media:
+        js = ("produccion/admin/unidades_por_contexto.js",)
 
 
 class CosechaRegistroForm(forms.ModelForm):
@@ -139,24 +146,38 @@ class CosechaRegistroForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["siembra"].queryset = Siembra.objects.filter(cosecha__isnull=True)
-        siembra_id = _id_desde_valor(
-            self.data.get("siembra")
-            or self.initial.get("siembra")
-            or getattr(self.instance, "siembra_id", None)
-        )
-        cultivo_id = None
-        if siembra_id:
-            cultivo_id = (
-                Siembra.objects.filter(pk=siembra_id)
-                .values_list("cultivo_id", flat=True)
-                .first()
+        siembras = Siembra.objects.filter(cosecha__isnull=True)
+        siembra_actual_id = self.instance.siembra_id
+        if siembra_actual_id is not None:
+            siembras = Siembra.objects.filter(
+                Q(cosecha__isnull=True) | Q(pk=siembra_actual_id)
             )
-        unidades, _ = _opciones_para_etapa(
-            UnidadPermitida.Etapa.COSECHA,
-            cultivo_id,
+        siembra_field = self.fields["siembra"]
+        siembra_field.queryset = siembras
+        _reemplazar_widget_select(
+            siembra_field,
+            _SiembraSelect(
+                attrs=dict(_widget_de_campo(siembra_field).attrs),
+                choices=siembra_field.choices,
+            ),
         )
-        self.fields["unidad_medida"].queryset = unidades
+
+        unidades, cultivos_por_unidad = _opciones_para_etapa(
+            UnidadPermitida.Etapa.COSECHA,
+        )
+        unidad_field = self.fields["unidad_medida"]
+        unidad_field.queryset = unidades
+        _reemplazar_widget_select(
+            unidad_field,
+            _UnidadMedidaSelect(
+                cultivos_por_unidad,
+                attrs=dict(_widget_de_campo(unidad_field).attrs),
+                choices=unidad_field.choices,
+            ),
+        )
+
+    class Media:
+        js = ("produccion/admin/unidades_por_contexto.js",)
 
 
 class CosechaForm(forms.ModelForm):

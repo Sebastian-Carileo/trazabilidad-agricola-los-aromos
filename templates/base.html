@@ -1,0 +1,64 @@
+{% load static %}
+<!doctype html>
+<html lang="es-cl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#183c2d">
+    <title>{% block title %}Trazabilidad agrícola{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'predios/css/site.css' %}">
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <a class="skip-link" href="#main-content">Saltar al contenido</a>
+    <div class="app-shell">
+        <header class="site-header">
+            <a class="brand" href="{% url 'predios:dashboard' %}">
+                <span class="brand__mark" aria-hidden="true">LA</span>
+                <span class="brand__text">
+                    <strong>Agrícola Los Aromos</strong>
+                    <span>Trazabilidad agrícola</span>
+                </span>
+            </a>
+            <nav class="site-nav" aria-label="Navegación principal">
+                <a href="{% url 'predios:dashboard' %}">Inicio</a>
+                {% if perms.predios.view_predio %}
+                    <a href="{% url 'predios:lista_predios' %}">Predios</a>
+                {% endif %}
+                {% if perms.usuarios.view_usuario %}
+                    <a href="{% url 'usuarios:lista' %}">Usuarios</a>
+                {% endif %}
+                {% if perms.produccion.view_historial_productivo %}
+                    <a href="{% url 'produccion:historial' %}">Producción</a>
+                {% endif %}
+                {% if perms.auditoria.view_auditoria %}
+                    <a href="{% url 'auditoria:lista' %}">Auditoría</a>
+                {% endif %}
+                <form class="site-nav__logout" method="post" action="{% url 'logout' %}">
+                    {% csrf_token %}
+                    <button type="submit">Cerrar sesión</button>
+                </form>
+            </nav>
+        </header>
+
+        <main id="main-content" class="main-content {% block main_class %}{% endblock %}">
+            {% if messages %}
+                <ul class="message-list" aria-live="polite">
+                    {% for message in messages %}
+                        <li class="message message--{{ message.tags|default:'info' }}">
+                            {{ message }}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+            {% block content %}{% endblock %}
+        </main>
+
+        <footer class="site-footer">
+            <span>Agrícola Los Aromos</span>
+            <span>Sistema de trazabilidad</span>
+        </footer>
+    </div>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

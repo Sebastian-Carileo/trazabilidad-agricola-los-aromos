@@ -1,27 +1,70 @@
-<!doctype html>
-<html lang="es">
-<head><meta charset="utf-8"><title>{{ titulo }}</title></head>
-<body>
-    <h1>{{ titulo }}</h1>
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Crear</button>
-    </form>
-    <ul>
-        {% for objeto in objetos %}
-            <li>
-                {{ objeto.nombre }}
-                {% if tipo == "cultivo" and perms.produccion.change_cultivo %}
-                    <a href="{% url 'produccion:editar_cultivo' objeto.pk %}">Editar</a>
-                {% elif tipo == "unidad" and perms.produccion.change_unidadmedida %}
-                    <a href="{% url 'produccion:editar_unidad' objeto.pk %}">Editar</a>
-                {% endif %}
-            </li>
-        {% empty %}
-            <li>No hay registros.</li>
-        {% endfor %}
-    </ul>
-    <a href="{% url 'produccion:historial' %}">Volver</a>
-</body>
-</html>
+{% extends "base.html" %}
+
+{% block title %}{{ titulo }} | Producción{% endblock %}
+{% block main_class %}main-content--wide{% endblock %}
+
+{% block content %}
+    <header class="page-heading">
+        <div class="page-heading__copy">
+            <p class="eyebrow">Configuración productiva</p>
+            <h1>{{ titulo }}</h1>
+            <p class="page-description">
+                Mantén actualizado el catálogo utilizado en los registros de producción.
+            </p>
+        </div>
+        <a class="secondary-button" href="{% url 'produccion:historial' %}">
+            Volver al historial
+        </a>
+    </header>
+
+    <div class="catalog-layout">
+        <section class="form-card" aria-labelledby="catalog-form-title">
+            <div class="form-card__heading">
+                <p class="eyebrow">Nuevo registro</p>
+                <h2 id="catalog-form-title">
+                    {% if tipo == "cultivo" %}Agregar cultivo{% else %}Agregar unidad{% endif %}
+                </h2>
+            </div>
+            {% if form.errors %}
+                <p class="form-error-summary" role="alert">
+                    No se pudo guardar. Revisa el campo indicado.
+                </p>
+            {% endif %}
+            <form class="data-form" method="post">
+                {% csrf_token %}
+                {{ form.as_p }}
+                <button class="primary-button" type="submit">Crear</button>
+            </form>
+        </section>
+
+        <section class="panel panel__body" aria-labelledby="catalog-list-title">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Catálogo</p>
+                    <h2 id="catalog-list-title">Registros disponibles</h2>
+                </div>
+                <span class="badge">{{ objetos|length }} registros</span>
+            </div>
+            <ul class="catalog-list">
+                {% for objeto in objetos %}
+                    <li>
+                        <span>{{ objeto.nombre }}</span>
+                        {% if tipo == "cultivo" and perms.produccion.change_cultivo %}
+                            <a class="text-link"
+                               href="{% url 'produccion:editar_cultivo' objeto.pk %}">
+                                Editar
+                            </a>
+                        {% elif tipo == "unidad" and perms.produccion.change_unidadmedida %}
+                            <a class="text-link"
+                               href="{% url 'produccion:editar_unidad' objeto.pk %}">
+                                Editar
+                            </a>
+                        {% endif %}
+                    </li>
+                {% empty %}
+                    <li class="empty-state">Todavía no hay registros en este catálogo.</li>
+                {% endfor %}
+            </ul>
+        </section>
+    </div>
+{% endblock %}

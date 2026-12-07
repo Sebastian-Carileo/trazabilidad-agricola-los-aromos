@@ -1,19 +1,61 @@
-<!doctype html>
-<html lang="es">
-<head><meta charset="utf-8"><title>Inicio</title></head>
-<body>
-    <h1>Trazabilidad agrícola</h1>
-    <nav>
-        {% if perms.predios.view_predio %}<a href="{% url 'predios:lista_predios' %}">Predios</a>{% endif %}
-        {% if perms.usuarios.view_usuario %}<a href="{% url 'usuarios:lista' %}">Usuarios</a>{% endif %}
-        {% if perms.produccion.view_historial_productivo %}<a href="{% url 'produccion:historial' %}">Producción</a>{% endif %}
-        {% if perms.auditoria.view_auditoria %}<a href="{% url 'auditoria:lista' %}">Auditoría</a>{% endif %}
-        <a href="{% url 'logout' %}">Cerrar sesión</a>
-    </nav>
-    <section>
-        <p>Predios: {{ total_predios }}</p>
-        <p>Sectores: {{ total_sectores }}</p>
-        <p>Lotes: {{ total_lotes }}</p>
+{% extends "base.html" %}
+
+{% block title %}Inicio | Agrícola Los Aromos{% endblock %}
+
+{% block content %}
+    <header class="page-heading">
+        <div class="page-heading__copy">
+            <p class="eyebrow">Resumen de operación</p>
+            <h1>Panel de trazabilidad</h1>
+            <p class="page-description">
+                Accede a la información agrícola y a las herramientas de gestión.
+            </p>
+        </div>
+        {% if perms.predios.view_predio %}
+            <a class="secondary-button" href="{% url 'predios:lista_predios' %}">
+                Ver predios
+            </a>
+        {% endif %}
+    </header>
+
+    <section class="dashboard-grid" aria-label="Resumen de predios">
+        <article class="stat-card">
+            <p class="stat-card__label">Predios registrados</p>
+            <p class="stat-card__value">{{ total_predios }}</p>
+        </article>
+        <article class="stat-card">
+            <p class="stat-card__label">Sectores registrados</p>
+            <p class="stat-card__value">{{ total_sectores }}</p>
+        </article>
+        <article class="stat-card">
+            <p class="stat-card__label">Lotes registrados</p>
+            <p class="stat-card__value">{{ total_lotes }}</p>
+        </article>
     </section>
-</body>
-</html>
+
+    <section class="panel panel__body" aria-labelledby="quick-actions-title">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">Accesos directos</p>
+                <h2 id="quick-actions-title">Gestión de predios</h2>
+            </div>
+        </div>
+        <div class="page-actions">
+            {% if perms.predios.add_predio %}
+                <a class="primary-button" href="{% url 'predios:nuevo_predio' %}">
+                    Crear predio
+                </a>
+            {% endif %}
+            {% if perms.predios.add_sector %}
+                <a class="secondary-button" href="{% url 'predios:nuevo_sector' %}">
+                    Crear sector
+                </a>
+            {% endif %}
+            {% if perms.predios.add_lote %}
+                <a class="secondary-button" href="{% url 'predios:nuevo_lote' %}">
+                    Crear lote
+                </a>
+            {% endif %}
+        </div>
+    </section>
+{% endblock %}

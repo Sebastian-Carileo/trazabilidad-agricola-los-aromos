@@ -7,7 +7,7 @@ from auditoria.models import Auditoria
 from predios.services import crear_lote, crear_predio, crear_sector
 from usuarios.models import Usuario
 
-from .forms import CosechaForm, SiembraForm
+from .forms import CosechaForm, CosechaRegistroForm, SiembraForm, SiembraRegistroForm
 from .models import Cosecha, Cultivo, Siembra, UnidadMedida, UnidadPermitida
 from .services import (
     actualizar_cosecha,
@@ -422,6 +422,62 @@ class ProduccionAuditTests(TestCase):
         self.assertIn(
             f'data-cultivo="{self.cultivo.pk}"',
             str(form["siembra"]),
+        )
+
+    def test_formularios_web_cargan_filtros_de_unidades_dependientes(self):
+        siembra_form = SiembraRegistroForm()
+        self.assertIn(
+            str(self.cultivo.pk),
+            str(siembra_form["unidad_medida"]),
+        )
+        self.assertIn(
+            "produccion/admin/unidades_por_contexto.js",
+            siembra_form.media._js,
+        )
+
+        registrar_siembra(
+            self.usuario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+        cosecha_form = CosechaRegistroForm()
+        self.assertIn(
+            f'data-cultivo="{self.cultivo.pk}"',
+            str(cosecha_form["siembra"]),
+        )
+        self.assertIn(
+            str(self.cultivo.pk),
+            str(cosecha_form["unidad_medida"]),
+        )
+        self.assertIn(
+            "produccion/admin/unidades_por_contexto.js",
+            cosecha_form.media._js,
+        )
+
+    def test_editar_cosecha_mantiene_disponible_su_siembra_actual(self):
+        siembra = registrar_siembra(
+            self.usuario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+        cosecha = registrar_cosecha(
+            self.usuario,
+            siembra,
+            self.unidad_cosecha,
+            5,
+            "2026-02-01",
+        )
+
+        form = CosechaRegistroForm(instance=cosecha)
+
+        self.assertTrue(
+            form.fields["siembra"].queryset.filter(pk=siembra.pk).exists()
         )
 
     def test_admin_carga_el_filtro_dependiente_en_siembra_y_cosecha(self):

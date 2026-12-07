@@ -1,14 +1,50 @@
-<!doctype html>
-<html lang="es">
-<head><meta charset="utf-8"><title>Detalle de auditoría</title></head>
-<body>
-    <h1>{{ evento.get_accion_display }} - {{ evento.objeto_afectado }}</h1>
-    <p>Fecha: {{ evento.fecha_hora }}</p>
-    <p>Usuario: {{ evento.usuario }}</p>
-    <p>Tipo: {{ evento.get_tipo_objeto_display }}</p>
-    <p>Identificador: {{ evento.objeto_id|default:"No disponible" }}</p>
-    <h2>Valor anterior</h2><pre>{{ evento.valor_anterior|default:"Sin cambios" }}</pre>
-    <h2>Valor nuevo</h2><pre>{{ evento.valor_nuevo|default:"Sin cambios" }}</pre>
-    <a href="{% url 'auditoria:lista' %}">Volver</a>
-</body>
-</html>
+{% extends "base.html" %}
+
+{% block title %}Detalle de auditoría | Agrícola Los Aromos{% endblock %}
+
+{% block content %}
+    <header class="page-heading">
+        <div class="page-heading__copy">
+            <p class="eyebrow">Detalle del evento</p>
+            <h1>{{ evento.get_accion_display }}</h1>
+            <p class="page-description">{{ evento.objeto_afectado }}</p>
+        </div>
+        <a class="secondary-button" href="{% url 'auditoria:lista' %}">
+            Volver a auditoría
+        </a>
+    </header>
+
+    <section class="panel panel__body" aria-label="Información del evento">
+        <dl class="detail-grid">
+            <div class="detail-item">
+                <dt>Fecha y hora</dt>
+                <dd>{{ evento.fecha_hora|date:"d/m/Y H:i:s" }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Usuario</dt>
+                <dd>{{ evento.usuario }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Tipo de objeto</dt>
+                <dd>{{ evento.get_tipo_objeto_display }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Identificador</dt>
+                <dd>{{ evento.objeto_id|default:"No disponible" }}</dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="section-block audit-values" aria-label="Cambios registrados">
+        <article class="panel panel__body">
+            <p class="eyebrow">Estado anterior</p>
+            <h2>Valor anterior</h2>
+            <pre>{{ evento.valor_anterior|default:"Sin cambios" }}</pre>
+        </article>
+        <article class="panel panel__body">
+            <p class="eyebrow">Estado actualizado</p>
+            <h2>Valor nuevo</h2>
+            <pre>{{ evento.valor_nuevo|default:"Sin cambios" }}</pre>
+        </article>
+    </section>
+{% endblock %}

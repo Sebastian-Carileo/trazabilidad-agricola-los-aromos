@@ -1,15 +1,99 @@
-<!doctype html>
-<html lang="es">
-<head><meta charset="utf-8"><title>Detalle de usuario</title></head>
-<body>
-    <h1>{{ usuario.username }}</h1>
-    <p>RUT: {{ usuario.rut }}</p>
-    <p>Nombre: {{ usuario.first_name }} {{ usuario.last_name }}</p>
-    <p>Correo: {{ usuario.email }}</p>
-    <p>Estado: {% if usuario.is_active %}Activo{% else %}Inactivo{% endif %}</p>
-    <p>Roles:
-        {% for grupo in usuario.groups.all %}{{ grupo.name }}{% if not forloop.last %}, {% endif %}{% empty %}Sin rol{% endfor %}
-    </p>
-    <a href="{% url 'usuarios:lista' %}">Volver</a>
-</body>
-</html>
+{% extends "base.html" %}
+
+{% block title %}{{ usuario.username }} | Usuarios{% endblock %}
+
+{% block content %}
+    <header class="page-heading">
+        <div class="page-heading__copy">
+            <p class="eyebrow">Cuenta de usuario</p>
+            <h1>{{ usuario.username }}</h1>
+            <p class="page-description">Información de perfil y roles asignados.</p>
+        </div>
+        <div class="page-actions">
+            {% if perms.usuarios.change_usuario %}
+                <a class="secondary-button" href="{% url 'usuarios:editar' usuario.pk %}">
+                    Editar perfil
+                </a>
+                <a class="secondary-button" href="{% url 'usuarios:contrasena' usuario.pk %}">
+                    Cambiar contraseña
+                </a>
+            {% endif %}
+            <a class="secondary-button" href="{% url 'usuarios:lista' %}">
+                Volver a usuarios
+            </a>
+        </div>
+    </header>
+
+    <section class="panel panel__body" aria-label="Datos del usuario">
+        <dl class="detail-grid">
+            <div class="detail-item">
+                <dt>RUT</dt>
+                <dd>{{ usuario.rut }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Nombre</dt>
+                <dd>{{ usuario.first_name }} {{ usuario.last_name }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Correo electrónico</dt>
+                <dd>{{ usuario.email|default:"No informado" }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Estado</dt>
+                <dd>
+                    {% if usuario.is_active %}
+                        <span class="badge badge--success">Activo</span>
+                    {% else %}
+                        <span class="badge badge--muted">Inactivo</span>
+                    {% endif %}
+                </dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="section-block panel panel__body" aria-labelledby="roles-title">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">Control de acceso</p>
+                <h2 id="roles-title">Roles asignados</h2>
+            </div>
+            {% if perms.usuarios.asignar_rol %}
+                <a class="secondary-button"
+                   href="{% url 'usuarios:asignar_rol' usuario.pk %}">
+                    Asignar rol
+                </a>
+            {% endif %}
+        </div>
+        <ul class="catalog-list">
+            {% for grupo in usuario.groups.all %}
+                <li>
+                    <span>{{ grupo.name }}</span>
+                    {% if perms.usuarios.quitar_rol %}
+                        <form class="inline-form" method="post"
+                              action="{% url 'usuarios:quitar_rol' usuario.pk %}">
+                            {% csrf_token %}
+                            <input type="hidden" name="nombre_rol" value="{{ grupo.name }}">
+                            <button class="danger-button" type="submit">Quitar rol</button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% empty %}
+                <li class="muted">Este usuario no tiene un rol asignado.</li>
+            {% endfor %}
+        </ul>
+
+        {% if usuario.is_active and perms.usuarios.desactivar_usuario %}
+            <form class="inline-form section-block" method="post"
+                  action="{% url 'usuarios:desactivar' usuario.pk %}">
+                {% csrf_token %}
+                <button class="danger-button" type="submit">Desactivar usuario</button>
+            </form>
+        {% elif not usuario.is_active and perms.usuarios.activar_usuario %}
+            <form class="inline-form section-block" method="post"
+                  action="{% url 'usuarios:activar' usuario.pk %}">
+                {% csrf_token %}
+                <button class="secondary-button" type="submit">Activar usuario</button>
+            </form>
+        {% endif %}
+    </section>
+{% endblock %}

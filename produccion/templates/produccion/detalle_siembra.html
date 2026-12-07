@@ -1,18 +1,89 @@
-<!doctype html>
-<html lang="es">
-<head><meta charset="utf-8"><title>Detalle de siembra</title></head>
-<body>
-    <h1>{{ siembra.cultivo }} - {{ siembra.lote }}</h1>
-    <p>Fecha: {{ siembra.fecha_siembra }}</p>
-    <p>Cantidad: {{ siembra.cantidad_sembrada }} {{ siembra.unidad_medida }}</p>
-    <p>Usuario: {{ siembra.usuario }}</p>
-    <h2>Cosecha</h2>
-    {% if siembra.cosecha %}
-        <p>Fecha: {{ siembra.cosecha.fecha_cosecha }}</p>
-        <p>Cantidad: {{ siembra.cosecha.cantidad_cosechada }} {{ siembra.cosecha.unidad_medida }}</p>
-    {% else %}
-        <p>Aún no tiene cosecha registrada.</p>
-    {% endif %}
-    <a href="{% url 'produccion:historial' %}">Volver</a>
-</body>
-</html>
+{% extends "base.html" %}
+
+{% block title %}Detalle de siembra | Producción{% endblock %}
+
+{% block content %}
+    <header class="page-heading">
+        <div class="page-heading__copy">
+            <p class="eyebrow">Detalle de actividad</p>
+            <h1>{{ siembra.cultivo }} · {{ siembra.lote }}</h1>
+            <p class="page-description">Registro de siembra y estado de cosecha asociado.</p>
+        </div>
+        <div class="page-actions">
+            {% if perms.produccion.change_siembra %}
+                <a class="secondary-button"
+                   href="{% url 'produccion:editar_siembra' siembra.pk %}">
+                    Editar siembra
+                </a>
+            {% endif %}
+            <a class="secondary-button" href="{% url 'produccion:historial' %}">
+                Volver al historial
+            </a>
+        </div>
+    </header>
+
+    <section class="panel panel__body" aria-labelledby="sowing-title">
+        <div class="section-heading">
+            <h2 id="sowing-title">Datos de la siembra</h2>
+            <span class="badge {% if siembra.esta_activa %}badge--success{% else %}badge--muted{% endif %}">
+                {% if siembra.esta_activa %}Activa{% else %}Cosechada{% endif %}
+            </span>
+        </div>
+        <dl class="detail-grid">
+            <div class="detail-item">
+                <dt>Fecha de siembra</dt>
+                <dd>{{ siembra.fecha_siembra }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Cantidad sembrada</dt>
+                <dd>{{ siembra.cantidad_sembrada }} {{ siembra.unidad_medida }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Responsable</dt>
+                <dd>{{ siembra.usuario }}</dd>
+            </div>
+            <div class="detail-item">
+                <dt>Lote</dt>
+                <dd>{{ siembra.lote }}</dd>
+            </div>
+        </dl>
+    </section>
+
+    <section class="section-block panel panel__body" aria-labelledby="harvest-title">
+        <div class="section-heading">
+            <h2 id="harvest-title">Cosecha asociada</h2>
+            {% if siembra.esta_activa and perms.produccion.add_cosecha %}
+                <a class="primary-button" href="{% url 'produccion:nueva_cosecha' %}">
+                    Registrar cosecha
+                </a>
+            {% endif %}
+        </div>
+        {% if siembra.cosecha %}
+            <dl class="detail-grid">
+                <div class="detail-item">
+                    <dt>Fecha de cosecha</dt>
+                    <dd>{{ siembra.cosecha.fecha_cosecha }}</dd>
+                </div>
+                <div class="detail-item">
+                    <dt>Cantidad cosechada</dt>
+                    <dd>
+                        {{ siembra.cosecha.cantidad_cosechada }}
+                        {{ siembra.cosecha.unidad_medida }}
+                    </dd>
+                </div>
+                <div class="detail-item">
+                    <dt>Responsable</dt>
+                    <dd>{{ siembra.cosecha.usuario }}</dd>
+                </div>
+            </dl>
+            {% if perms.produccion.change_cosecha %}
+                <a class="secondary-button section-block"
+                   href="{% url 'produccion:editar_cosecha' siembra.cosecha.pk %}">
+                    Editar cosecha
+                </a>
+            {% endif %}
+        {% else %}
+            <p class="muted">Aún no se ha registrado una cosecha para esta siembra.</p>
+        {% endif %}
+    </section>
+{% endblock %}

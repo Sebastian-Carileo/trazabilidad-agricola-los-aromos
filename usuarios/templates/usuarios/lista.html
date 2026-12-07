@@ -1,59 +1,115 @@
-<!doctype html>
-<html lang="es">
-<head>
-    <meta charset="utf-8">
-    <title>Usuarios</title>
-</head>
-<body>
-    <h1>Usuarios</h1>
-    {% if messages %}
-        <ul>
-            {% for message in messages %}
-                <li>{{ message }}</li>
-            {% endfor %}
-        </ul>
-    {% endif %}
-    {% if perms.usuarios.add_usuario %}
-        <a href="{% url 'usuarios:nuevo' %}">Crear usuario</a>
-    {% endif %}
-    <form method="get">
-        <input type="search" name="q" value="{{ consulta }}" placeholder="Usuario o RUT">
-        <button type="submit">Buscar</button>
+{% extends "base.html" %}
+
+{% block title %}Usuarios | Agrícola Los Aromos{% endblock %}
+{% block main_class %}main-content--wide{% endblock %}
+
+{% block content %}
+    <header class="page-heading">
+        <div class="page-heading__copy">
+            <p class="eyebrow">Administración de accesos</p>
+            <h1>Usuarios</h1>
+            <p class="page-description">
+                Consulta cuentas, estados y permisos de acceso al sistema.
+            </p>
+        </div>
+        {% if perms.usuarios.add_usuario %}
+            <a class="primary-button" href="{% url 'usuarios:nuevo' %}">
+                Crear usuario
+            </a>
+        {% endif %}
+    </header>
+
+    <form class="filter-form" method="get" role="search" aria-label="Buscar usuarios">
+        <label class="filter-form__field filter-form__field--search">
+            <span>Buscar por usuario o RUT</span>
+            <input type="search" name="q" value="{{ consulta }}" placeholder="Usuario o RUT">
+        </label>
+        <button class="primary-button" type="submit">Buscar</button>
+        {% if consulta %}
+            <a class="secondary-button" href="{% url 'usuarios:lista' %}">Limpiar</a>
+        {% endif %}
     </form>
-    <table>
-        <thead>
-            <tr><th>Usuario</th><th>RUT</th><th>Nombre</th><th>Estado</th><th>Acciones</th></tr>
-        </thead>
-        <tbody>
-            {% for usuario in usuarios %}
-                <tr>
-                    <td><a href="{% url 'usuarios:detalle' usuario.pk %}">{{ usuario.username }}</a></td>
-                    <td>{{ usuario.rut }}</td>
-                    <td>{{ usuario.first_name }} {{ usuario.last_name }}</td>
-                    <td>{% if usuario.is_active %}Activo{% else %}Inactivo{% endif %}</td>
-                    <td>
-                        {% if perms.usuarios.change_usuario %}
-                            <a href="{% url 'usuarios:editar' usuario.pk %}">Editar</a>
-                            <a href="{% url 'usuarios:contrasena' usuario.pk %}">Contraseña</a>
-                        {% endif %}
-                        {% if usuario.is_active and perms.usuarios.desactivar_usuario %}
-                            <form method="post" action="{% url 'usuarios:desactivar' usuario.pk %}">
-                                {% csrf_token %}<button type="submit">Desactivar</button>
-                            </form>
-                        {% elif not usuario.is_active and perms.usuarios.activar_usuario %}
-                            <form method="post" action="{% url 'usuarios:activar' usuario.pk %}">
-                                {% csrf_token %}<button type="submit">Activar</button>
-                            </form>
-                        {% endif %}
-                        {% if perms.usuarios.asignar_rol %}
-                            <a href="{% url 'usuarios:asignar_rol' usuario.pk %}">Rol</a>
-                        {% endif %}
-                    </td>
-                </tr>
-            {% empty %}
-                <tr><td colspan="5">No hay usuarios registrados.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</body>
-</html>
+
+    <section class="panel" aria-label="Cuentas registradas">
+        <div class="data-table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Usuario</th>
+                        <th scope="col">RUT</th>
+                        <th scope="col">Nombre</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for usuario in usuarios %}
+                        <tr>
+                            <td>
+                                <a href="{% url 'usuarios:detalle' usuario.pk %}">
+                                    {{ usuario.username }}
+                                </a>
+                            </td>
+                            <td>{{ usuario.rut }}</td>
+                            <td>{{ usuario.first_name }} {{ usuario.last_name }}</td>
+                            <td>
+                                {% if usuario.is_active %}
+                                    <span class="badge badge--success">Activo</span>
+                                {% else %}
+                                    <span class="badge badge--muted">Inactivo</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="action-list">
+                                    {% if perms.usuarios.change_usuario %}
+                                        <a class="secondary-button"
+                                           href="{% url 'usuarios:editar' usuario.pk %}">
+                                            Editar
+                                        </a>
+                                        <a class="secondary-button"
+                                           href="{% url 'usuarios:contrasena' usuario.pk %}">
+                                            Contraseña
+                                        </a>
+                                    {% endif %}
+                                    {% if usuario.is_active and perms.usuarios.desactivar_usuario %}
+                                        <form class="inline-form" method="post"
+                                              action="{% url 'usuarios:desactivar' usuario.pk %}">
+                                            {% csrf_token %}
+                                            <button class="danger-button" type="submit">
+                                                Desactivar
+                                            </button>
+                                        </form>
+                                    {% elif not usuario.is_active and perms.usuarios.activar_usuario %}
+                                        <form class="inline-form" method="post"
+                                              action="{% url 'usuarios:activar' usuario.pk %}">
+                                            {% csrf_token %}
+                                            <button class="secondary-button" type="submit">
+                                                Activar
+                                            </button>
+                                        </form>
+                                    {% endif %}
+                                    {% if perms.usuarios.asignar_rol %}
+                                        <a class="secondary-button"
+                                           href="{% url 'usuarios:asignar_rol' usuario.pk %}">
+                                            Asignar rol
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td class="empty-state" colspan="5">
+                                {% if consulta %}
+                                    No se encontraron usuarios para esa búsqueda.
+                                {% else %}
+                                    No hay usuarios registrados.
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endblock %}

@@ -1,69 +1,173 @@
-<!doctype html>
-<html lang="es">
-<head>
-    <meta charset="utf-8">
-    <title>Historial productivo</title>
-</head>
-<body>
-    <h1>Historial productivo</h1>
-    <a href="{% url 'predios:dashboard' %}">Inicio</a>
-    {% if perms.produccion.add_siembra %}
-        <a href="{% url 'produccion:nueva_siembra' %}">Registrar siembra</a>
-    {% endif %}
-    {% if perms.produccion.add_cosecha %}
-        <a href="{% url 'produccion:nueva_cosecha' %}">Registrar cosecha</a>
-    {% endif %}
-    {% if perms.produccion.exportar_reporte_productividad %}
-        <a href="{% url 'produccion:exportar' %}">Exportar CSV</a>
-    {% endif %}
-    {% if perms.produccion.view_cultivo %}<a href="{% url 'produccion:cultivos' %}">Cultivos</a>{% endif %}
-    {% if perms.produccion.view_unidadmedida %}<a href="{% url 'produccion:unidades' %}">Unidades</a>{% endif %}
-    <form method="get">
-        <input type="search" name="q" value="{{ consulta }}" placeholder="Cultivo">
-        <button type="submit">Buscar</button>
+{% extends "base.html" %}
+
+{% block title %}Historial productivo | Agrícola Los Aromos{% endblock %}
+{% block main_class %}main-content--wide{% endblock %}
+
+{% block content %}
+    <header class="page-heading">
+        <div class="page-heading__copy">
+            <p class="eyebrow">Registro de actividades</p>
+            <h1>Historial productivo</h1>
+            <p class="page-description">
+                Revisa siembras y cosechas registradas por cultivo y lote.
+            </p>
+        </div>
+        <div class="page-actions">
+            {% if perms.produccion.add_siembra %}
+                <a class="primary-button" href="{% url 'produccion:nueva_siembra' %}">
+                    Registrar siembra
+                </a>
+            {% endif %}
+            {% if perms.produccion.add_cosecha %}
+                <a class="secondary-button" href="{% url 'produccion:nueva_cosecha' %}">
+                    Registrar cosecha
+                </a>
+            {% endif %}
+        </div>
+    </header>
+
+    <nav class="page-actions section-block" aria-label="Herramientas de producción">
+        {% if perms.produccion.exportar_reporte_productividad %}
+            <a class="secondary-button" href="{% url 'produccion:exportar' %}">
+                Exportar CSV
+            </a>
+        {% endif %}
+        {% if perms.produccion.view_cultivo %}
+            <a class="secondary-button" href="{% url 'produccion:cultivos' %}">
+                Gestionar cultivos
+            </a>
+        {% endif %}
+        {% if perms.produccion.view_unidadmedida %}
+            <a class="secondary-button" href="{% url 'produccion:unidades' %}">
+                Gestionar unidades
+            </a>
+        {% endif %}
+    </nav>
+
+    <form class="filter-form" method="get" role="search" aria-label="Buscar en el historial">
+        <label class="filter-form__field filter-form__field--search">
+            <span>Filtrar por cultivo</span>
+            <input type="search" name="q" value="{{ consulta }}" placeholder="Nombre del cultivo">
+        </label>
+        <button class="primary-button" type="submit">Buscar</button>
+        {% if consulta %}
+            <a class="secondary-button" href="{% url 'produccion:historial' %}">Limpiar</a>
+        {% endif %}
     </form>
-    <h2>Siembras</h2>
-    <table>
-        <thead><tr><th>Fecha</th><th>Cultivo</th><th>Lote</th><th>Cantidad</th><th>Usuario</th><th>Acciones</th></tr></thead>
-        <tbody>
-            {% for siembra in siembras %}
-                <tr>
-                    <td>{{ siembra.fecha_siembra }}</td>
-                    <td>{{ siembra.cultivo }}</td>
-                    <td>{{ siembra.lote }}</td>
-                    <td>{{ siembra.cantidad_sembrada }} {{ siembra.unidad_medida }}</td>
-                    <td>{{ siembra.usuario }}</td>
-                    <td>
-                        <a href="{% url 'produccion:detalle_siembra' siembra.pk %}">Detalle</a>
-                        {% if perms.produccion.change_siembra %}<a href="{% url 'produccion:editar_siembra' siembra.pk %}">Editar</a>{% endif %}
-                    </td>
-                </tr>
-            {% empty %}
-                <tr><td colspan="6">No hay siembras registradas.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    <h2>Cosechas</h2>
-    <table>
-        <thead><tr><th>Fecha</th><th>Cultivo</th><th>Lote</th><th>Cantidad</th><th>Usuario</th><th>Acciones</th></tr></thead>
-        <tbody>
-            {% for cosecha in cosechas %}
-                <tr>
-                    <td>{{ cosecha.fecha_cosecha }}</td>
-                    <td>{{ cosecha.siembra.cultivo }}</td>
-                    <td>{{ cosecha.siembra.lote }}</td>
-                    <td>{{ cosecha.cantidad_cosechada }} {{ cosecha.unidad_medida }}</td>
-                    <td>{{ cosecha.usuario }}</td>
-                    <td>
-                        {% if perms.produccion.change_cosecha %}
-                            <a href="{% url 'produccion:editar_cosecha' cosecha.pk %}">Editar</a>
-                        {% endif %}
-                    </td>
-                </tr>
-            {% empty %}
-                <tr><td colspan="6">No hay cosechas registradas.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</body>
-</html>
+
+    <section class="section-block" aria-labelledby="siembras-title">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">Establecimiento de cultivos</p>
+                <h2 id="siembras-title">Siembras</h2>
+            </div>
+        </div>
+        <div class="panel data-table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Cultivo</th>
+                        <th scope="col">Lote</th>
+                        <th scope="col">Cantidad</th>
+                        <th scope="col">Usuario</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for siembra in siembras %}
+                        <tr>
+                            <td>{{ siembra.fecha_siembra }}</td>
+                            <td>{{ siembra.cultivo }}</td>
+                            <td>{{ siembra.lote }}</td>
+                            <td>{{ siembra.cantidad_sembrada }} {{ siembra.unidad_medida }}</td>
+                            <td>{{ siembra.usuario }}</td>
+                            <td>
+                                <div class="action-list">
+                                    <a class="secondary-button"
+                                       href="{% url 'produccion:detalle_siembra' siembra.pk %}">
+                                        Detalle
+                                    </a>
+                                    {% if perms.produccion.change_siembra %}
+                                        <a class="secondary-button"
+                                           href="{% url 'produccion:editar_siembra' siembra.pk %}">
+                                            Editar
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td class="empty-state" colspan="6">
+                                {% if consulta %}
+                                    No hay siembras que coincidan con ese cultivo.
+                                {% else %}
+                                    No hay siembras registradas.
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="section-block" aria-labelledby="cosechas-title">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">Recolección</p>
+                <h2 id="cosechas-title">Cosechas</h2>
+            </div>
+        </div>
+        <div class="panel data-table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Fecha</th>
+                        <th scope="col">Cultivo</th>
+                        <th scope="col">Lote</th>
+                        <th scope="col">Cantidad</th>
+                        <th scope="col">Usuario</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cosecha in cosechas %}
+                        <tr>
+                            <td>{{ cosecha.fecha_cosecha }}</td>
+                            <td>{{ cosecha.siembra.cultivo }}</td>
+                            <td>{{ cosecha.siembra.lote }}</td>
+                            <td>{{ cosecha.cantidad_cosechada }} {{ cosecha.unidad_medida }}</td>
+                            <td>{{ cosecha.usuario }}</td>
+                            <td>
+                                <div class="action-list">
+                                    <a class="secondary-button"
+                                       href="{% url 'produccion:detalle_siembra' cosecha.siembra_id %}">
+                                        Siembra
+                                    </a>
+                                    {% if perms.produccion.change_cosecha %}
+                                        <a class="secondary-button"
+                                           href="{% url 'produccion:editar_cosecha' cosecha.pk %}">
+                                            Editar
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td class="empty-state" colspan="6">
+                                {% if consulta %}
+                                    No hay cosechas que coincidan con ese cultivo.
+                                {% else %}
+                                    No hay cosechas registradas.
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endblock %}
