@@ -332,7 +332,7 @@ class ProduccionAuditTests(TestCase):
                 [unidad_densidad.nombre],
             )
 
-        for nombre in ("Choclo", "Trigo, maíz y avena"):
+        for nombre in ("Choclo", "Trigo", "Maíz", "Avena"):
             cultivo = Cultivo.objects.get(nombre=nombre)
             form = SiembraForm(data={"cultivo": cultivo.pk})
             self.assertEqual(
@@ -343,6 +343,58 @@ class ProduccionAuditTests(TestCase):
                 ),
                 {"Gramos (g) de semilla", "Kilogramos (kg)"},
             )
+
+    def test_cultivos_compuestos_se_separan_conservando_sus_unidades(self):
+        asociaciones = {
+            "Brócoli": {
+                "siembra": {"Gramos (g) de semilla", "Plantín (unidad)"},
+                "cosecha": {"Unidad (cabeza)"},
+            },
+            "Coliflor": {
+                "siembra": {"Gramos (g) de semilla", "Plantín (unidad)"},
+                "cosecha": {"Unidad (cabeza)"},
+            },
+            "Trigo": {
+                "siembra": {"Gramos (g) de semilla", "Kilogramos (kg)"},
+                "cosecha": {"Quintales (qq)", "Toneladas (t)"},
+            },
+            "Maíz": {
+                "siembra": {"Gramos (g) de semilla", "Kilogramos (kg)"},
+                "cosecha": {"Quintales (qq)", "Toneladas (t)"},
+            },
+            "Avena": {
+                "siembra": {"Gramos (g) de semilla", "Kilogramos (kg)"},
+                "cosecha": {"Quintales (qq)", "Toneladas (t)"},
+            },
+            "Poroto tórtola": {
+                "siembra": {"Gramos (g) de semilla"},
+                "cosecha": {"Kilogramos (kg)"},
+            },
+            "Poroto verde": {
+                "siembra": {"Gramos (g) de semilla"},
+                "cosecha": {"Kilogramos (kg)"},
+            },
+        }
+
+        self.assertFalse(
+            Cultivo.objects.filter(
+                nombre__in=(
+                    "Brócoli y coliflor",
+                    "Trigo, maíz y avena",
+                    "Porotos (y poroto metro)",
+                )
+            ).exists()
+        )
+
+        for nombre, unidades_por_etapa in asociaciones.items():
+            cultivo = Cultivo.objects.get(nombre=nombre)
+            for etapa, unidades_esperadas in unidades_por_etapa.items():
+                with self.subTest(cultivo=nombre, etapa=etapa):
+                    unidades_actuales = set(
+                        cultivo.unidades_permitidas.filter(etapa=etapa)
+                        .values_list("unidad_medida__nombre", flat=True)
+                    )
+                    self.assertEqual(unidades_actuales, unidades_esperadas)
 
     def test_cerezas_acepta_la_nueva_unidad_de_densidad(self):
         cultivo = Cultivo.objects.get(nombre="Cerezas")
