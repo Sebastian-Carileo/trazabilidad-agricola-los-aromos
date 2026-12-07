@@ -4,6 +4,9 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
+from auditoria.models import Auditoria
+from produccion.models import Cosecha, Siembra
+
 from .forms import LoteForm, PredioForm, SectorForm
 from .models import Lote, Predio, Sector
 from .services import (
@@ -18,6 +21,10 @@ from .services import (
 
 @login_required
 def dashboard_view(request):
+    actividad_reciente = []
+    if request.user.has_perm("auditoria.view_auditoria"):
+        actividad_reciente = Auditoria.objects.select_related("usuario")[:5]
+
     return render(
         request,
         "predios/dashboard.html",
@@ -25,6 +32,8 @@ def dashboard_view(request):
             "total_predios": Predio.objects.count(),
             "total_sectores": Sector.objects.count(),
             "total_lotes": Lote.objects.count(),
+            "total_registros": Siembra.objects.count() + Cosecha.objects.count(),
+            "actividad_reciente": actividad_reciente,
         },
     )
 

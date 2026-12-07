@@ -25,7 +25,9 @@ from .services import (
 @login_required
 @permission_required("usuarios.view_usuario", raise_exception=True)
 def lista_usuarios_view(request):
-    usuarios = Usuario.objects.all()
+    usuarios = Usuario.objects.prefetch_related("groups")
+    total_usuarios = Usuario.objects.count()
+    total_activos = Usuario.objects.filter(is_active=True).count()
     consulta = request.GET.get("q", "").strip()
     if consulta:
         usuarios = usuarios.filter(
@@ -34,7 +36,20 @@ def lista_usuarios_view(request):
     return render(
         request,
         "usuarios/lista.html",
-        {"usuarios": usuarios.distinct(), "consulta": consulta},
+        {
+            "usuarios": usuarios.distinct(),
+            "consulta": consulta,
+            "total_usuarios": total_usuarios,
+            "total_administradores": Usuario.objects.filter(
+                groups__name="Administrador"
+            ).distinct().count(),
+            "total_operarios": Usuario.objects.filter(
+                groups__name="Operario"
+            ).distinct().count(),
+            "porcentaje_activos": round(total_activos * 100 / total_usuarios)
+            if total_usuarios
+            else 0,
+        },
     )
 
 

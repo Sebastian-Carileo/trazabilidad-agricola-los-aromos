@@ -7,22 +7,42 @@
     <header class="page-heading">
         <div class="page-heading__copy">
             <p class="eyebrow">Administración de accesos</p>
-            <h1>Usuarios</h1>
+            <h1>Gestión de Usuarios</h1>
             <p class="page-description">
-                Consulta cuentas, estados y permisos de acceso al sistema.
+                Administración de cuentas, roles y permisos.
             </p>
         </div>
         {% if perms.usuarios.add_usuario %}
             <a class="primary-button" href="{% url 'usuarios:nuevo' %}">
-                Crear usuario
+                + Nuevo Usuario
             </a>
         {% endif %}
     </header>
 
+    <section class="dashboard-grid" aria-label="Resumen de usuarios">
+        <article class="stat-card">
+            <p class="stat-card__label">Usuarios totales</p>
+            <p class="stat-card__value">{{ total_usuarios }}</p>
+        </article>
+        <article class="stat-card">
+            <p class="stat-card__label">Administradores</p>
+            <p class="stat-card__value">{{ total_administradores }}</p>
+        </article>
+        <article class="stat-card">
+            <p class="stat-card__label">Operarios</p>
+            <p class="stat-card__value">{{ total_operarios }}</p>
+        </article>
+        <article class="stat-card">
+            <p class="stat-card__label">Cuentas activas</p>
+            <p class="stat-card__value">{{ porcentaje_activos }}%</p>
+        </article>
+    </section>
+
     <form class="filter-form" method="get" role="search" aria-label="Buscar usuarios">
         <label class="filter-form__field filter-form__field--search">
             <span>Buscar por usuario o RUT</span>
-            <input type="search" name="q" value="{{ consulta }}" placeholder="Usuario o RUT">
+            <input type="search" name="q" value="{{ consulta }}"
+                   placeholder="Buscar usuario...">
         </label>
         <button class="primary-button" type="submit">Buscar</button>
         {% if consulta %}
@@ -30,14 +50,14 @@
         {% endif %}
     </form>
 
-    <section class="panel" aria-label="Cuentas registradas">
+    <section class="panel" aria-label="Usuarios registrados">
         <div class="data-table-wrap">
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th scope="col">Usuario</th>
-                        <th scope="col">RUT</th>
                         <th scope="col">Nombre</th>
+                        <th scope="col">Correo</th>
+                        <th scope="col">Rol</th>
                         <th scope="col">Estado</th>
                         <th scope="col">Acciones</th>
                     </tr>
@@ -47,11 +67,19 @@
                         <tr>
                             <td>
                                 <a href="{% url 'usuarios:detalle' usuario.pk %}">
-                                    {{ usuario.username }}
+                                    {{ usuario.get_full_name|default:usuario.username }}
                                 </a>
                             </td>
-                            <td>{{ usuario.rut }}</td>
-                            <td>{{ usuario.first_name }} {{ usuario.last_name }}</td>
+                            <td>{{ usuario.email|default:"No informado" }}</td>
+                            <td>
+                                <div class="role-list">
+                                    {% for grupo in usuario.groups.all %}
+                                        <span class="badge">{{ grupo.name }}</span>
+                                    {% empty %}
+                                        <span class="muted">Sin rol</span>
+                                    {% endfor %}
+                                </div>
+                            </td>
                             <td>
                                 {% if usuario.is_active %}
                                     <span class="badge badge--success">Activo</span>

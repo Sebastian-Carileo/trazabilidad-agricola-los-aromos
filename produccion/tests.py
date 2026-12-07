@@ -36,6 +36,17 @@ class ProduccionAuditTests(TestCase):
         self.unidad_siembra = UnidadMedida.objects.get(nombre="Plantín (unidad)")
         self.unidad_cosecha = UnidadMedida.objects.get(nombre="Kilogramos (kg)")
 
+    def test_formulario_siembra_conserva_campos_y_estilos_de_unidades(self):
+        self.client.force_login(self.usuario)
+
+        response = self.client.get(reverse("produccion:nueva_siembra"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Registro confiable")
+        self.assertContains(response, 'name="lote"')
+        self.assertContains(response, 'name="cultivo"')
+        self.assertContains(response, "unidades_por_contexto.js")
+
     def test_registrar_siembra_guarda_su_id_en_auditoria(self):
         siembra = registrar_siembra(
             self.usuario,

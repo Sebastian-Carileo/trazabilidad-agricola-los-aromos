@@ -4,7 +4,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#183c2d">
+    <meta name="theme-color" content="#145a32">
     <title>{% block title %}Trazabilidad agrícola{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'predios/css/site.css' %}">
     {% block head %}{% endblock %}
@@ -12,52 +12,87 @@
 <body>
     <a class="skip-link" href="#main-content">Saltar al contenido</a>
     <div class="app-shell">
-        <header class="site-header">
-            <a class="brand" href="{% url 'predios:dashboard' %}">
-                <span class="brand__mark" aria-hidden="true">LA</span>
-                <span class="brand__text">
-                    <strong>Agrícola Los Aromos</strong>
-                    <span>Trazabilidad agrícola</span>
-                </span>
+        <aside class="sidebar">
+            <a class="sidebar-brand" href="{% url 'predios:dashboard' %}">
+                <img src="{% static 'predios/images/logo-jacaranda.png' %}"
+                     alt="Agrícola Los Aromos">
             </a>
-            <nav class="site-nav" aria-label="Navegación principal">
-                <a href="{% url 'predios:dashboard' %}">Inicio</a>
+
+            <nav class="sidebar-nav" aria-label="Navegación principal">
+                <a href="{% url 'predios:dashboard' %}"
+                   {% if request.resolver_match.url_name == "dashboard" %}aria-current="page"{% endif %}>
+                    Dashboard
+                </a>
                 {% if perms.predios.view_predio %}
-                    <a href="{% url 'predios:lista_predios' %}">Predios</a>
+                    <a href="{% url 'predios:lista_predios' %}"
+                       {% if request.resolver_match.url_name == "lista_predios" or request.resolver_match.url_name == "nuevo_predio" or request.resolver_match.url_name == "editar_predio" %}aria-current="page"{% endif %}>
+                        Predios
+                    </a>
+                    <a href="{% url 'predios:lista_predios' %}"
+                       {% if request.resolver_match.url_name == "nuevo_sector" or request.resolver_match.url_name == "editar_sector" or request.resolver_match.url_name == "nuevo_lote" or request.resolver_match.url_name == "editar_lote" %}aria-current="page"{% endif %}>
+                        Sectores y lotes
+                    </a>
                 {% endif %}
-                {% if perms.usuarios.view_usuario %}
-                    <a href="{% url 'usuarios:lista' %}">Usuarios</a>
+                {% if perms.produccion.add_siembra %}
+                    <a href="{% url 'produccion:nueva_siembra' %}"
+                       {% if request.resolver_match.url_name == "nueva_siembra" or request.resolver_match.url_name == "editar_siembra" %}aria-current="page"{% endif %}>
+                        Siembras
+                    </a>
+                {% endif %}
+                {% if perms.produccion.add_cosecha %}
+                    <a href="{% url 'produccion:nueva_cosecha' %}"
+                       {% if request.resolver_match.url_name == "nueva_cosecha" or request.resolver_match.url_name == "editar_cosecha" %}aria-current="page"{% endif %}>
+                        Cosechas
+                    </a>
                 {% endif %}
                 {% if perms.produccion.view_historial_productivo %}
-                    <a href="{% url 'produccion:historial' %}">Producción</a>
+                    <a href="{% url 'produccion:historial' %}"
+                       {% if request.resolver_match.namespace == "produccion" and request.resolver_match.url_name == "historial" or request.resolver_match.namespace == "produccion" and request.resolver_match.url_name == "detalle_siembra" %}aria-current="page"{% endif %}>
+                        Trazabilidad
+                    </a>
+                {% endif %}
+                {% if perms.usuarios.view_usuario %}
+                    <a href="{% url 'usuarios:lista' %}"
+                       {% if request.resolver_match.namespace == "usuarios" %}aria-current="page"{% endif %}>
+                        Usuarios
+                    </a>
                 {% endif %}
                 {% if perms.auditoria.view_auditoria %}
-                    <a href="{% url 'auditoria:lista' %}">Auditoría</a>
+                    <a href="{% url 'auditoria:lista' %}"
+                       {% if request.resolver_match.namespace == "auditoria" %}aria-current="page"{% endif %}>
+                        Auditoría
+                    </a>
                 {% endif %}
-                <form class="site-nav__logout" method="post" action="{% url 'logout' %}">
+            </nav>
+
+            <div class="sidebar-account">
+                <span>{{ user.get_full_name|default:user.username }}</span>
+                <form method="post" action="{% url 'logout' %}">
                     {% csrf_token %}
                     <button type="submit">Cerrar sesión</button>
                 </form>
-            </nav>
-        </header>
+            </div>
+        </aside>
 
-        <main id="main-content" class="main-content {% block main_class %}{% endblock %}">
-            {% if messages %}
-                <ul class="message-list" aria-live="polite">
-                    {% for message in messages %}
-                        <li class="message message--{{ message.tags|default:'info' }}">
-                            {{ message }}
-                        </li>
-                    {% endfor %}
-                </ul>
-            {% endif %}
-            {% block content %}{% endblock %}
-        </main>
+        <div class="app-main">
+            <main id="main-content" class="main-content {% block main_class %}{% endblock %}">
+                {% if messages %}
+                    <ul class="message-list" aria-live="polite">
+                        {% for message in messages %}
+                            <li class="message message--{{ message.tags|default:'info' }}">
+                                {{ message }}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+                {% block content %}{% endblock %}
+            </main>
 
-        <footer class="site-footer">
-            <span>Agrícola Los Aromos</span>
-            <span>Sistema de trazabilidad</span>
-        </footer>
+            <footer class="site-footer">
+                <span>Agrícola Los Aromos</span>
+                <span>Sistema de trazabilidad</span>
+            </footer>
+        </div>
     </div>
     {% block scripts %}{% endblock %}
 </body>

@@ -1,14 +1,15 @@
 {% extends "base.html" %}
 
-{% block title %}Inicio | Agrícola Los Aromos{% endblock %}
+{% block title %}Dashboard | Agrícola Los Aromos{% endblock %}
+{% block main_class %}main-content--wide{% endblock %}
 
 {% block content %}
     <header class="page-heading">
         <div class="page-heading__copy">
             <p class="eyebrow">Resumen de operación</p>
-            <h1>Panel de trazabilidad</h1>
+            <h1>Bienvenido, {{ user.first_name|default:user.username }}</h1>
             <p class="page-description">
-                Accede a la información agrícola y a las herramientas de gestión.
+                Estado general de predios, producción y actividad reciente.
             </p>
         </div>
         {% if perms.predios.view_predio %}
@@ -18,22 +19,73 @@
         {% endif %}
     </header>
 
-    <section class="dashboard-grid" aria-label="Resumen de predios">
+    <section class="dashboard-grid" aria-label="Resumen agrícola">
         <article class="stat-card">
-            <p class="stat-card__label">Predios registrados</p>
+            <p class="stat-card__label">Predios</p>
             <p class="stat-card__value">{{ total_predios }}</p>
         </article>
         <article class="stat-card">
-            <p class="stat-card__label">Sectores registrados</p>
+            <p class="stat-card__label">Sectores</p>
             <p class="stat-card__value">{{ total_sectores }}</p>
         </article>
         <article class="stat-card">
-            <p class="stat-card__label">Lotes registrados</p>
+            <p class="stat-card__label">Lotes</p>
             <p class="stat-card__value">{{ total_lotes }}</p>
+        </article>
+        <article class="stat-card">
+            <p class="stat-card__label">Registros productivos</p>
+            <p class="stat-card__value">{{ total_registros }}</p>
         </article>
     </section>
 
-    <section class="panel panel__body" aria-labelledby="quick-actions-title">
+    {% if perms.auditoria.view_auditoria %}
+        <section class="panel panel__body activity-table"
+                 aria-labelledby="recent-activity-title">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">Trazabilidad</p>
+                    <h2 id="recent-activity-title">Actividad reciente</h2>
+                </div>
+                <a class="secondary-button" href="{% url 'auditoria:lista' %}">
+                    Ver auditoría
+                </a>
+            </div>
+            <div class="data-table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Fecha</th>
+                            <th scope="col">Actividad</th>
+                            <th scope="col">Usuario</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for evento in actividad_reciente %}
+                            <tr>
+                                <td>{{ evento.fecha_hora|date:"d/m/Y H:i" }}</td>
+                                <td>
+                                    <a href="{% url 'auditoria:detalle' evento.pk %}">
+                                        {{ evento.get_accion_display }}:
+                                        {{ evento.objeto_afectado }}
+                                    </a>
+                                </td>
+                                <td>{{ evento.usuario }}</td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td class="empty-state" colspan="3">
+                                    Aún no hay actividad registrada.
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    {% endif %}
+
+    <section class="panel panel__body section-block"
+             aria-labelledby="quick-actions-title">
         <div class="section-heading">
             <div>
                 <p class="eyebrow">Accesos directos</p>

@@ -32,6 +32,19 @@ class UsuarioAuditTests(TestCase):
             rut="20000000-2",
         )
 
+    def test_lista_usuarios_muestra_metricas_y_roles_dinamicos(self):
+        self.client.force_login(self.actor)
+
+        response = self.client.get(reverse("usuarios:lista"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_usuarios"], 2)
+        self.assertEqual(response.context["total_administradores"], 1)
+        self.assertEqual(response.context["total_operarios"], 0)
+        self.assertEqual(response.context["porcentaje_activos"], 100)
+        self.assertContains(response, "Administrador")
+        self.assertContains(response, "logo-jacaranda.png")
+
     def test_crear_usuario_audita_sin_exponer_contrasena(self):
         password = "Cuenta-segura-2026!"
 

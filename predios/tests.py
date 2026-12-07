@@ -154,6 +154,34 @@ class PrediosCreationViewTests(TestCase):
         usuario.groups.add(Group.objects.get(name="Supervisor"))
         self.client.force_login(usuario)
 
+    def test_lista_muestra_predios_y_estructura_con_el_nuevo_diseno(self):
+        predio = Predio.objects.create(nombre="Fundo Norte", superficie_total=100)
+        sector = Sector.objects.create(
+            predio=predio,
+            nombre="Sector A",
+            superficie=50,
+        )
+        Lote.objects.create(sector=sector, nombre="Lote 01", superficie=25)
+
+        response = self.client.get(reverse("predios:lista_predios"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Fundo Norte")
+        self.assertContains(response, "Sector A")
+        self.assertContains(response, "Lote 01")
+        self.assertContains(response, "logo-jacaranda.png")
+        self.assertContains(response, 'aria-current="page"')
+
+    def test_dashboard_muestra_totales_reales(self):
+        Predio.objects.create(nombre="Fundo Norte", superficie_total=100)
+
+        response = self.client.get(reverse("predios:dashboard"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_predios"], 1)
+        self.assertEqual(response.context["total_registros"], 0)
+        self.assertContains(response, "Bienvenido")
+
     def test_crear_sector_sin_predios_explica_que_debe_crear_uno(self):
         response = self.client.get(reverse("predios:nuevo_sector"))
 

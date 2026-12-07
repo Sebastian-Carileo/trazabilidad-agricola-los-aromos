@@ -6,9 +6,9 @@
     font-synthesis: none;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
-    --green-900: #183c2d;
-    --green-700: #2f664a;
-    --green-100: #e7f0e8;
+    --green-900: #145a32;
+    --green-700: #2f7048;
+    --green-100: #e7f4e9;
     --gold-500: #d3a94f;
     --text-muted: #68756c;
     --border: #dce4dc;
@@ -883,5 +883,336 @@ h3 {
     *::after {
         scroll-behavior: auto !important;
         transition-duration: 0.01ms !important;
+    }
+}
+
+body {
+    background: #eef2f4;
+}
+
+.app-shell {
+    flex-direction: row;
+    background: #eef2f4;
+}
+
+.sidebar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    width: 280px;
+    height: 100vh;
+    flex: 0 0 280px;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1.5rem 1.25rem;
+    background: #145a32;
+    color: #fff;
+}
+
+.sidebar-brand {
+    display: block;
+    width: 100%;
+    padding: 0.8rem;
+    border-radius: 16px;
+    background: #fff;
+}
+
+.sidebar-brand img {
+    display: block;
+    width: 100%;
+    max-height: 190px;
+    object-fit: contain;
+}
+
+.sidebar-nav {
+    display: flex;
+    width: 100%;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.45rem;
+    margin-top: 1.8rem;
+    overflow-y: auto;
+}
+
+.sidebar-nav a {
+    display: block;
+    padding: 0.8rem 1rem;
+    border-radius: 10px;
+    color: #d1ddd5;
+    font-size: 0.9rem;
+    text-decoration: none;
+    transition: background 150ms ease, color 150ms ease;
+}
+
+.sidebar-nav a:hover,
+.sidebar-nav a:focus-visible,
+.sidebar-nav a[aria-current="page"] {
+    background: #fff;
+    color: #145a32;
+    font-weight: 700;
+}
+
+.sidebar-account {
+    width: 100%;
+    display: grid;
+    gap: 0.55rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgb(255 255 255 / 24%);
+    color: rgb(255 255 255 / 82%);
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
+}
+
+.sidebar-account form {
+    margin: 0;
+}
+
+.sidebar-account button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 700;
+}
+
+.sidebar-account button:hover,
+.sidebar-account button:focus-visible {
+    text-decoration: underline;
+}
+
+.app-main {
+    display: flex;
+    min-width: 0;
+    min-height: 100vh;
+    flex: 1;
+    flex-direction: column;
+}
+
+.main-content,
+.main-content--wide {
+    width: min(100% - 5rem, 1200px);
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2.8rem 0 2rem;
+}
+
+.main-content--centered {
+    display: grid;
+    align-items: center;
+}
+
+.site-footer {
+    padding: 1rem 2.5rem;
+    color: #758078;
+}
+
+.page-heading h1,
+.page-heading__copy h1 {
+    color: #1f2937;
+}
+
+.dashboard-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 1.25rem;
+}
+
+.stat-card {
+    min-height: 140px;
+    padding: 1.5rem;
+    border: 0;
+    border-radius: 18px;
+    box-shadow: 0 10px 30px rgb(20 90 50 / 8%);
+}
+
+.stat-card__value {
+    margin-top: 0.2rem;
+    font-size: 2.35rem;
+}
+
+.panel,
+.entity-card,
+.form-card,
+.detail-card {
+    border: 0;
+    border-radius: 18px;
+    box-shadow: 0 10px 30px rgb(20 90 50 / 8%);
+}
+
+.panel__body,
+.form-card {
+    padding: clamp(1.4rem, 3vw, 2rem);
+}
+
+.filter-form {
+    border: 0;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 10px 30px rgb(20 90 50 / 8%);
+}
+
+.data-table th {
+    background: #fff;
+    color: #145a32;
+}
+
+.data-table td {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+}
+
+.form-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr);
+    align-items: start;
+    gap: 1.25rem;
+}
+
+.form-aside {
+    padding: 1.5rem;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 10px 30px rgb(20 90 50 / 8%);
+}
+
+.form-aside h2 {
+    margin-bottom: 0.85rem;
+    color: #145a32;
+}
+
+.form-aside p {
+    margin: 0;
+    color: var(--text-muted);
+    line-height: 1.65;
+}
+
+.form-aside .secondary-button {
+    margin-top: 1rem;
+}
+
+.predio-structure {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 220px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.predio-structure__sector {
+    padding: 0.7rem;
+    border-radius: 9px;
+    background: #f7f9f6;
+}
+
+.predio-structure__sector > div,
+.predio-structure__lote {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.predio-structure__lotes {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0.55rem 0 0;
+    padding-left: 1rem;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+.role-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.activity-table {
+    margin-top: 1.5rem;
+}
+
+@media (max-width: 1000px) {
+    .sidebar {
+        width: 230px;
+        flex-basis: 230px;
+        padding-right: 1.15rem;
+        padding-left: 1.15rem;
+    }
+
+    .dashboard-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 760px) {
+    .app-shell {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        position: static;
+        width: 100%;
+        height: auto;
+        min-height: 0;
+        flex: 0 0 auto;
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1rem 1.25rem;
+    }
+
+    .sidebar-brand {
+        width: 150px;
+        padding: 0.5rem;
+    }
+
+    .sidebar-brand img {
+        max-height: 90px;
+    }
+
+    .sidebar-nav {
+        width: 100%;
+        flex: 0 0 100%;
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 0.3rem;
+        margin-top: 0;
+        overflow: visible;
+    }
+
+    .sidebar-nav a {
+        padding: 0.6rem 0.75rem;
+        font-size: 0.82rem;
+    }
+
+    .sidebar-account {
+        width: auto;
+        margin-left: auto;
+        padding: 0;
+        border: 0;
+    }
+
+    .main-content,
+    .main-content--wide {
+        width: min(100% - 2rem, 1200px);
+        margin: 0 auto;
+        padding-top: 1.8rem;
+    }
+
+    .site-footer {
+        padding: 1rem;
+    }
+
+    .form-layout {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 520px) {
+    .dashboard-grid {
+        grid-template-columns: 1fr;
     }
 }

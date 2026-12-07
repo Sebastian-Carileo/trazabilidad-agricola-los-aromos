@@ -127,12 +127,12 @@ body {
 
 .login-illustration {
     position: absolute;
-    right: 0;
+    right: 2rem;
     bottom: 3.5rem;
-    left: 0;
-    width: 100%;
+    width: min(65%, 300px);
     height: auto;
-    max-height: 250px;
+    max-height: 260px;
+    object-fit: contain;
 }
 
 .login-intro__footer {
@@ -313,8 +313,8 @@ body {
     .login-illustration {
         right: -3rem;
         bottom: -1.5rem;
-        left: auto;
         width: 55%;
+        max-height: 170px;
         opacity: 0.65;
     }
 

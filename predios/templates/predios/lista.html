@@ -7,15 +7,15 @@
     <header class="page-heading">
         <div class="page-heading__copy">
             <p class="eyebrow">Estructura agrícola</p>
-            <h1>Predios, sectores y lotes</h1>
+            <h1>Gestión de Predios</h1>
             <p class="page-description">
-                Consulta la organización de los terrenos y sus superficies.
+                Administración de predios, sectores y lotes registrados.
             </p>
         </div>
         <div class="page-actions">
             {% if perms.predios.add_predio %}
                 <a class="primary-button" href="{% url 'predios:nuevo_predio' %}">
-                    Nuevo predio
+                    + Nuevo Predio
                 </a>
             {% endif %}
             {% if perms.predios.add_sector %}
@@ -34,7 +34,8 @@
     <form class="filter-form" method="get" role="search" aria-label="Buscar predios">
         <label class="filter-form__field filter-form__field--search">
             <span>Buscar por nombre</span>
-            <input type="search" name="q" value="{{ consulta }}" placeholder="Nombre del predio">
+            <input type="search" name="q" value="{{ consulta }}"
+                   placeholder="Buscar predio...">
         </label>
         <button class="primary-button" type="submit">Buscar</button>
         {% if consulta %}
@@ -44,76 +45,84 @@
         {% endif %}
     </form>
 
-    <section class="entity-list" aria-label="Predios registrados">
-        {% for predio in predios %}
-            <article class="entity-card">
-                <header class="entity-card__heading">
-                    <div>
-                        <p class="eyebrow">Predio</p>
-                        <h2>{{ predio.nombre }}</h2>
-                    </div>
-                    <div class="action-list">
-                        <span class="badge">{{ predio.superficie_total }} m²</span>
-                        {% if perms.predios.change_predio %}
-                            <a class="secondary-button"
-                               href="{% url 'predios:editar_predio' predio.pk %}">
-                                Editar
-                            </a>
-                        {% endif %}
-                    </div>
-                </header>
-
-                <ul class="nested-list">
-                    {% for sector in predio.sector_set.all %}
-                        <li class="nested-list__item">
-                            <div class="entity-card__heading">
-                                <div>
-                                    <h3>{{ sector.nombre }}</h3>
-                                    <span class="muted">{{ sector.superficie }} m²</span>
-                                </div>
-                                {% if perms.predios.change_sector %}
-                                    <a class="text-link"
-                                       href="{% url 'predios:editar_sector' sector.pk %}">
-                                        Editar sector
-                                    </a>
-                                {% endif %}
-                            </div>
-                            <ul class="nested-list">
-                                {% for lote in sector.lote_set.all %}
-                                    <li class="nested-list__item">
-                                        <div class="entity-card__heading">
-                                            <span>{{ lote.nombre }}</span>
-                                            <div class="action-list">
+    <section class="panel" aria-label="Lista de predios">
+        <div class="data-table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Predio</th>
+                        <th scope="col">Superficie total</th>
+                        <th scope="col">Sectores y lotes</th>
+                        <th scope="col">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for predio in predios %}
+                        <tr>
+                            <td><strong>{{ predio.nombre }}</strong></td>
+                            <td>{{ predio.superficie_total }} m²</td>
+                            <td>
+                                <ul class="predio-structure">
+                                    {% for sector in predio.sector_set.all %}
+                                        <li class="predio-structure__sector">
+                                            <div>
+                                                <strong>{{ sector.nombre }}</strong>
                                                 <span class="badge badge--muted">
-                                                    {{ lote.superficie }} m²
+                                                    {{ sector.superficie }} m²
                                                 </span>
-                                                {% if perms.predios.change_lote %}
+                                                {% if perms.predios.change_sector %}
                                                     <a class="text-link"
-                                                       href="{% url 'predios:editar_lote' lote.pk %}">
-                                                        Editar lote
+                                                       href="{% url 'predios:editar_sector' sector.pk %}">
+                                                        Editar
                                                     </a>
                                                 {% endif %}
                                             </div>
-                                        </div>
-                                    </li>
-                                {% empty %}
-                                    <li class="muted">Este sector aún no tiene lotes.</li>
-                                {% endfor %}
-                            </ul>
-                        </li>
+                                            <ul class="predio-structure__lotes">
+                                                {% for lote in sector.lote_set.all %}
+                                                    <li class="predio-structure__lote">
+                                                        <span>
+                                                            {{ lote.nombre }} ·
+                                                            {{ lote.superficie }} m²
+                                                        </span>
+                                                        {% if perms.predios.change_lote %}
+                                                            <a class="text-link"
+                                                               href="{% url 'predios:editar_lote' lote.pk %}">
+                                                                Editar
+                                                            </a>
+                                                        {% endif %}
+                                                    </li>
+                                                {% empty %}
+                                                    <li class="muted">Sin lotes registrados</li>
+                                                {% endfor %}
+                                            </ul>
+                                        </li>
+                                    {% empty %}
+                                        <li class="muted">Sin sectores registrados</li>
+                                    {% endfor %}
+                                </ul>
+                            </td>
+                            <td>
+                                {% if perms.predios.change_predio %}
+                                    <a class="secondary-button"
+                                       href="{% url 'predios:editar_predio' predio.pk %}">
+                                        Editar
+                                    </a>
+                                {% endif %}
+                            </td>
+                        </tr>
                     {% empty %}
-                        <li class="empty-state">Este predio aún no tiene sectores.</li>
+                        <tr>
+                            <td class="empty-state" colspan="4">
+                                {% if consulta %}
+                                    No se encontraron predios con ese nombre.
+                                {% else %}
+                                    Aún no hay predios registrados.
+                                {% endif %}
+                            </td>
+                        </tr>
                     {% endfor %}
-                </ul>
-            </article>
-        {% empty %}
-            <div class="panel empty-state">
-                {% if consulta %}
-                    No se encontraron predios con ese nombre.
-                {% else %}
-                    Aún no hay predios registrados.
-                {% endif %}
-            </div>
-        {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </section>
 {% endblock %}
