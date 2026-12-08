@@ -181,6 +181,8 @@ class PrediosCreationViewTests(TestCase):
         self.assertEqual(response.context["total_predios"], 1)
         self.assertEqual(response.context["total_registros"], 0)
         self.assertContains(response, "Bienvenido")
+        self.assertNotContains(response, "Sectores y lotes")
+        self.assertContains(response, "Volver atrás")
 
     def test_crear_sector_sin_predios_explica_que_debe_crear_uno(self):
         response = self.client.get(reverse("predios:nuevo_sector"))

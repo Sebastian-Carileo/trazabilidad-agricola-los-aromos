@@ -64,6 +64,18 @@
                             <tr>
                                 <td>{{ evento.fecha_hora|date:"d/m/Y H:i" }}</td>
                                 <td>
+                                    <span class="badge badge--event
+                                        {% if evento.tipo_objeto == 'SIEMBRA' %}badge--event-siembra
+                                        {% elif evento.tipo_objeto == 'COSECHA' %}badge--event-cosecha
+                                        {% else %}badge--event-auditoria{% endif %}">
+                                        {% if evento.tipo_objeto == 'SIEMBRA' %}
+                                            Siembra
+                                        {% elif evento.tipo_objeto == 'COSECHA' %}
+                                            Cosecha
+                                        {% else %}
+                                            Auditoría
+                                        {% endif %}
+                                    </span>
                                     <a href="{% url 'auditoria:detalle' evento.pk %}">
                                         {{ evento.get_accion_display }}:
                                         {{ evento.objeto_afectado }}

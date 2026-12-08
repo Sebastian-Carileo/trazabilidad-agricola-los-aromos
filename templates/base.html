@@ -7,6 +7,7 @@
     <meta name="theme-color" content="#145a32">
     <title>{% block title %}Trazabilidad agrícola{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'predios/css/site.css' %}">
+    <script src="{% static 'predios/js/site.js' %}" defer></script>
     {% block head %}{% endblock %}
 </head>
 <body>
@@ -28,10 +29,6 @@
                        {% if request.resolver_match.url_name == "lista_predios" or request.resolver_match.url_name == "nuevo_predio" or request.resolver_match.url_name == "editar_predio" %}aria-current="page"{% endif %}>
                         Predios
                     </a>
-                    <a href="{% url 'predios:lista_predios' %}"
-                       {% if request.resolver_match.url_name == "nuevo_sector" or request.resolver_match.url_name == "editar_sector" or request.resolver_match.url_name == "nuevo_lote" or request.resolver_match.url_name == "editar_lote" %}aria-current="page"{% endif %}>
-                        Sectores y lotes
-                    </a>
                 {% endif %}
                 {% if perms.produccion.add_siembra %}
                     <a href="{% url 'produccion:nueva_siembra' %}"
@@ -48,7 +45,7 @@
                 {% if perms.produccion.view_historial_productivo %}
                     <a href="{% url 'produccion:historial' %}"
                        {% if request.resolver_match.namespace == "produccion" and request.resolver_match.url_name == "historial" or request.resolver_match.namespace == "produccion" and request.resolver_match.url_name == "detalle_siembra" %}aria-current="page"{% endif %}>
-                        Trazabilidad
+                        Historial productivo
                     </a>
                 {% endif %}
                 {% if perms.usuarios.view_usuario %}
@@ -75,6 +72,14 @@
         </aside>
 
         <div class="app-main">
+            <div class="app-toolbar">
+                <button class="secondary-button"
+                        type="button"
+                        data-history-back
+                        data-fallback-url="{% url 'predios:dashboard' %}">
+                    Volver atrás
+                </button>
+            </div>
             <main id="main-content" class="main-content {% block main_class %}{% endblock %}">
                 {% if messages %}
                     <ul class="message-list" aria-live="polite">

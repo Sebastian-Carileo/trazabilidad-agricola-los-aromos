@@ -33,6 +33,7 @@ class UsuarioAuditTests(TestCase):
         )
 
     def test_lista_usuarios_muestra_metricas_y_roles_dinamicos(self):
+        self.usuario.groups.add(Group.objects.get(name="Supervisor"))
         self.client.force_login(self.actor)
 
         response = self.client.get(reverse("usuarios:lista"))
@@ -43,6 +44,8 @@ class UsuarioAuditTests(TestCase):
         self.assertEqual(response.context["total_operarios"], 0)
         self.assertEqual(response.context["porcentaje_activos"], 100)
         self.assertContains(response, "Administrador")
+        self.assertContains(response, "badge--role-administrador")
+        self.assertContains(response, "badge--role-supervisor")
         self.assertContains(response, "logo-jacaranda.png")
 
     def test_crear_usuario_audita_sin_exponer_contrasena(self):

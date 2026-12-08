@@ -67,7 +67,14 @@
         <ul class="catalog-list">
             {% for grupo in usuario.groups.all %}
                 <li>
-                    <span>{{ grupo.name }}</span>
+                    <span class="badge badge--role
+                        {% if grupo.name == 'Administrador' %}badge--role-administrador
+                        {% elif grupo.name == 'Operario' %}badge--role-operario
+                        {% elif grupo.name == 'Supervisor' %}badge--role-supervisor
+                        {% elif grupo.name == 'Calidad' %}badge--role-calidad
+                        {% endif %}">
+                        {{ grupo.name }}
+                    </span>
                     {% if perms.usuarios.quitar_rol %}
                         <form class="inline-form" method="post"
                               action="{% url 'usuarios:quitar_rol' usuario.pk %}">

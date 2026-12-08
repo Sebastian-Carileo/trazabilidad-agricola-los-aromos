@@ -74,7 +74,14 @@
                             <td>
                                 <div class="role-list">
                                     {% for grupo in usuario.groups.all %}
-                                        <span class="badge">{{ grupo.name }}</span>
+                                        <span class="badge badge--role
+                                            {% if grupo.name == 'Administrador' %}badge--role-administrador
+                                            {% elif grupo.name == 'Operario' %}badge--role-operario
+                                            {% elif grupo.name == 'Supervisor' %}badge--role-supervisor
+                                            {% elif grupo.name == 'Calidad' %}badge--role-calidad
+                                            {% endif %}">
+                                            {{ grupo.name }}
+                                        </span>
                                     {% empty %}
                                         <span class="muted">Sin rol</span>
                                     {% endfor %}

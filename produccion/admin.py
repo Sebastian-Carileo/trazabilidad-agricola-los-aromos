@@ -22,7 +22,13 @@ admin.site.register(UnidadPermitida)
 class SiembraAdmin(admin.ModelAdmin):
     form = SiembraForm
 
+    class Media:
+        js = ("predios/js/site.js",)
+
 
 @admin.register(Cosecha)
 class CosechaAdmin(admin.ModelAdmin):
     form = CosechaForm
+
+    class Media:
+        js = ("predios/js/site.js",)

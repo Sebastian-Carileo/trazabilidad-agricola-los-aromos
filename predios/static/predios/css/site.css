@@ -460,6 +460,28 @@ h3 {
     font-size: 0.8rem;
 }
 
+.date-input-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+}
+
+.date-input-controls input {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.date-today-button {
+    flex: 0 0 auto;
+    padding: 0.55rem 0.8rem;
+}
+
+.date-today-button:focus-visible,
+[data-history-back]:focus-visible {
+    outline: 3px solid var(--gold-500);
+    outline-offset: 2px;
+}
+
 .data-form .errorlist {
     margin: 0;
     padding: 0;
@@ -687,6 +709,46 @@ h3 {
 .badge--muted {
     background: #f0f1ef;
     color: #69736b;
+}
+
+.badge--role-administrador {
+    background: #fee2e2;
+    color: #b42318;
+}
+
+.badge--role-operario {
+    background: #dcfce7;
+    color: #187044;
+}
+
+.badge--role-supervisor {
+    background: #dbeafe;
+    color: #2457a7;
+}
+
+.badge--role-calidad {
+    background: #fef3c7;
+    color: #946200;
+}
+
+.badge--event {
+    padding: 0.28rem 0.55rem;
+    font-size: 0.68rem;
+}
+
+.badge--event-siembra {
+    background: #dcfce7;
+    color: #187044;
+}
+
+.badge--event-cosecha {
+    background: #fef3c7;
+    color: #946200;
+}
+
+.badge--event-auditoria {
+    background: #e0e7ff;
+    color: #4338a5;
 }
 
 .detail-grid {
@@ -990,6 +1052,12 @@ body {
     flex-direction: column;
 }
 
+.app-toolbar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 1rem 2.5rem 0;
+}
+
 .main-content,
 .main-content--wide {
     width: min(100% - 5rem, 1200px);
@@ -1193,6 +1261,10 @@ body {
         margin-left: auto;
         padding: 0;
         border: 0;
+    }
+
+    .app-toolbar {
+        padding: 1rem 1.25rem 0;
     }
 
     .main-content,

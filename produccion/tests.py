@@ -46,6 +46,60 @@ class ProduccionAuditTests(TestCase):
         self.assertContains(response, 'name="lote"')
         self.assertContains(response, 'name="cultivo"')
         self.assertContains(response, "unidades_por_contexto.js")
+        self.assertContains(response, 'type="date"')
+        self.assertContains(response, "/static/predios/js/site.js")
+
+    def test_formulario_cosecha_carga_acceso_rapido_a_fecha(self):
+        self.client.force_login(self.usuario)
+        registrar_siembra(
+            self.usuario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+
+        response = self.client.get(reverse("produccion:nueva_cosecha"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'type="date"')
+        self.assertContains(response, "/static/predios/js/site.js")
+
+    def test_historial_se_presenta_como_historial_productivo(self):
+        self.client.force_login(self.usuario)
+
+        response = self.client.get(reverse("produccion:historial"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "<h1>Historial productivo</h1>", html=True)
+        self.assertEqual(response.content.count(b"Historial productivo"), 3)
+        self.assertNotContains(response, "Historial de Trazabilidad")
+        self.assertNotContains(response, "Trazabilidad</a>")
+
+    def test_auditoria_muestra_etiquetas_de_siembra_y_cosecha(self):
+        self.client.force_login(self.usuario)
+        siembra = registrar_siembra(
+            self.usuario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+        registrar_cosecha(
+            self.usuario,
+            siembra,
+            self.unidad_cosecha,
+            5,
+            "2026-02-01",
+        )
+
+        response = self.client.get(reverse("auditoria:lista"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "badge--event-siembra")
+        self.assertContains(response, "badge--event-cosecha")
 
     def test_registrar_siembra_guarda_su_id_en_auditoria(self):
         siembra = registrar_siembra(
@@ -554,6 +608,8 @@ class ProduccionAuditTests(TestCase):
             response,
             "produccion/admin/unidades_por_contexto.js",
         )
+        self.assertContains(response, "predios/js/site.js")
+        self.assertContains(response, "vDateField")
         self.assertContains(response, "data-cultivos=")
 
         registrar_siembra(
@@ -569,4 +625,6 @@ class ProduccionAuditTests(TestCase):
             response,
             "produccion/admin/unidades_por_contexto.js",
         )
+        self.assertContains(response, "predios/js/site.js")
+        self.assertContains(response, "vDateField")
         self.assertContains(response, f'data-cultivo="{self.cultivo.pk}"')
