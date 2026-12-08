@@ -9,8 +9,8 @@
             <p class="eyebrow">Gestión de producción</p>
             <h1>Siembras activas</h1>
             <p class="page-description">
-                Registros sin cosecha asociada. Selecciona «Cosechar» para continuar
-                con los datos de la siembra.
+                Registros sin cosecha asociada. Las siembras confirmadas pueden
+                cosecharse desde aquí.
             </p>
         </div>
         <a class="secondary-button" href="{% url 'produccion:nueva_siembra' %}">
@@ -113,13 +113,19 @@
                                     Confirmar siembra
                                 </button>
                             </form>
+                        {% elif siembra.estado == "PENDIENTE" and perms.produccion.add_cosecha %}
+                            <p class="muted" role="status">
+                                Esperando confirmación de la siembra para habilitar la cosecha.
+                            </p>
                         {% elif siembra.estado == "CONFIRMADA" %}
                             <span class="badge badge--success">Confirmada</span>
                         {% endif %}
-                        <a class="secondary-button"
-                           href="{% url 'produccion:nueva_cosecha' %}?siembra={{ siembra.pk }}">
-                            Cosechar
-                        </a>
+                        {% if siembra.estado == "CONFIRMADA" and perms.produccion.add_cosecha %}
+                            <a class="secondary-button"
+                               href="{% url 'produccion:nueva_cosecha' %}?siembra={{ siembra.pk }}">
+                                Cosechar
+                            </a>
+                        {% endif %}
                     </div>
                 </article>
             {% endfor %}

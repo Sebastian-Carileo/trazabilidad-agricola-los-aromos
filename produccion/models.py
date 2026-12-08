@@ -217,6 +217,20 @@ class Cosecha(models.Model):
         return f"{self.siembra.cultivo.nombre} | " f"{self.fecha_cosecha}"
 
     def clean(self):
+        if self._state.adding and self.siembra_id:
+            estado_siembra = Siembra.objects.filter(pk=self.siembra_id).values_list(
+                "estado",
+                flat=True,
+            ).first()
+            if estado_siembra != Siembra.Estado.CONFIRMADA:
+                raise ValidationError(
+                    {
+                        "siembra": (
+                            "Solo se puede cosechar una siembra confirmada."
+                        )
+                    }
+                )
+
         if (
             self.cantidad_cosechada is not None
             and self.cantidad_cosechada <= 0

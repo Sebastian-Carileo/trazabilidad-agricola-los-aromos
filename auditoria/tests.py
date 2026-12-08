@@ -13,7 +13,7 @@ class AutenticacionAuditTests(TestCase):
         self.usuario = Usuario.objects.create_user(
             username="usuario-login",
             password="Login-seguro-2026!",
-            rut="40000000-4",
+            rut="60000000-4",
         )
 
     def test_login_y_logout_exitosos_se_registran(self):

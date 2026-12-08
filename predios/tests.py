@@ -22,7 +22,7 @@ class PrediosAuditTests(TestCase):
         self.usuario = Usuario.objects.create_user(
             username="predios-audit-test",
             password="test-password",
-            rut="12345678-9",
+            rut="12345678-5",
         )
         self.usuario.groups.add(Group.objects.get(name="Supervisor"))
 
@@ -133,7 +133,7 @@ class PrediosAuditTests(TestCase):
         usuario_sin_rol = Usuario.objects.create_user(
             username="sin-rol",
             password="test-password",
-            rut="22345678-9",
+            rut="22345678-2",
         )
 
         with self.assertRaises(PermissionDenied):
@@ -149,7 +149,7 @@ class PrediosCreationViewTests(TestCase):
         usuario = Usuario.objects.create_user(
             username="predios-view-test",
             password="test-password",
-            rut="32345678-9",
+            rut="32345678-K",
         )
         usuario.groups.add(Group.objects.get(name="Supervisor"))
         self.client.force_login(usuario)

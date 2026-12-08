@@ -124,10 +124,17 @@
                                         </form>
                                     {% endif %}
                                     {% if perms.usuarios.asignar_rol %}
-                                        <a class="secondary-button"
-                                           href="{% url 'usuarios:asignar_rol' usuario.pk %}">
-                                            Asignar rol
-                                        </a>
+                                        {% if usuario.rol_negocio %}
+                                            <a class="secondary-button"
+                                               href="{% url 'usuarios:reasignar_rol' usuario.pk %}">
+                                                Reasignar rol
+                                            </a>
+                                        {% else %}
+                                            <a class="secondary-button"
+                                               href="{% url 'usuarios:asignar_rol' usuario.pk %}">
+                                                Asignar rol
+                                            </a>
+                                        {% endif %}
                                     {% endif %}
                                 </div>
                             </td>

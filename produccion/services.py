@@ -1,5 +1,6 @@
 from produccion.models import Cosecha, Cultivo, Siembra, UnidadMedida
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.utils import timezone
 
 from auditoria.services import registrar_auditoria, registrar_edicion
@@ -116,25 +117,35 @@ def registrar_siembra(
     y genera automáticamente la auditoría.
     """
 
-    siembra = Siembra.objects.create(
-        lote=lote,
-        usuario=usuario,
-        cultivo=cultivo,
-        unidad_medida=unidad_medida,
-        cantidad_sembrada=cantidad_sembrada,
-        fecha_siembra=fecha_siembra,
+    es_operario = (
+        not usuario.is_superuser
+        and usuario.groups.filter(name="Operario").exists()
     )
+    with transaction.atomic():
+        siembra = Siembra.objects.create(
+            lote=lote,
+            usuario=usuario,
+            cultivo=cultivo,
+            unidad_medida=unidad_medida,
+            cantidad_sembrada=cantidad_sembrada,
+            fecha_siembra=fecha_siembra,
+        )
 
-    registrar_auditoria(
-        usuario=usuario,
-        accion=ACCION_CREAR,
-        tipo_objeto=OBJETO_SIEMBRA,
-        objeto_afectado=f"{cultivo.nombre} - {_ruta_lote(lote)}",
-        objeto_id=siembra.pk,
-        valor_nuevo=(
-            f"Siembra registrada: " f"{cantidad_sembrada} " f"{unidad_medida.nombre}"
-        ),
-    )
+        registrar_auditoria(
+            usuario=usuario,
+            accion=ACCION_CREAR,
+            tipo_objeto=OBJETO_SIEMBRA,
+            objeto_afectado=f"{cultivo.nombre} - {_ruta_lote(lote)}",
+            objeto_id=siembra.pk,
+            valor_nuevo=(
+                f"Siembra registrada: "
+                f"{cantidad_sembrada} "
+                f"{unidad_medida.nombre}"
+            ),
+        )
+
+        if not es_operario:
+            confirmar_siembra(usuario, siembra)
 
     return siembra
 
@@ -222,6 +233,9 @@ def registrar_cosecha(
 ):
     require_permission(usuario, "produccion.add_cosecha")
 
+    if siembra.estado != Siembra.Estado.CONFIRMADA:
+        raise ValidationError("Solo se puede cosechar una siembra confirmada.")
+
     """
     Registra una nueva cosecha
     y genera automáticamente la auditoría.
@@ -258,6 +272,9 @@ def actualizar_cosecha(
     fecha_cosecha,
 ):
     require_permission(usuario, "produccion.change_cosecha")
+
+    if siembra.estado != Siembra.Estado.CONFIRMADA:
+        raise ValidationError("Solo se puede asociar una cosecha a una siembra confirmada.")
 
     cambios = {
         "siembra": (

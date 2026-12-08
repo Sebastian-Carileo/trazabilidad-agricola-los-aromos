@@ -174,7 +174,7 @@ def registrar_siembra_view(request):
     form = SiembraRegistroForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
-            registrar_siembra(
+            siembra = registrar_siembra(
                 request.user,
                 form.cleaned_data["lote"],
                 form.cleaned_data["cultivo"],
@@ -185,7 +185,16 @@ def registrar_siembra_view(request):
         except ValidationError as error:
             form.add_error(None, error)
         else:
-            messages.success(request, "La siembra se registró correctamente.")
+            if siembra.estado == Siembra.Estado.CONFIRMADA:
+                messages.success(
+                    request,
+                    "La siembra quedó confirmada y ya puede cosecharse.",
+                )
+            else:
+                messages.success(
+                    request,
+                    "La siembra quedó pendiente de confirmación antes de cosechar.",
+                )
             return redirect("produccion:nueva_siembra")
     return render(
         request,
@@ -193,7 +202,7 @@ def registrar_siembra_view(request):
         {
             "form": form,
             "titulo": "Registrar siembra",
-            "boton": "Confirmar siembra",
+            "boton": "Registrar siembra",
             "siembra_summary": True,
         },
     )

@@ -291,8 +291,9 @@ class CosechaRegistroForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        disponibles = Q(cosecha__isnull=True) & ~Q(
-            estado=Siembra.Estado.ANULADA
+        disponibles = Q(
+            cosecha__isnull=True,
+            estado=Siembra.Estado.CONFIRMADA,
         )
         siembras = Siembra.objects.filter(disponibles)
         siembra_actual_id = self.instance.siembra_id
@@ -364,6 +365,13 @@ class CosechaForm(forms.ModelForm):
             ),
         )
         siembra_field = self.fields["siembra"]
+        disponibles = Q(estado=Siembra.Estado.CONFIRMADA)
+        siembras = Siembra.objects.filter(disponibles)
+        if self.instance.siembra_id is not None:
+            siembras = Siembra.objects.filter(
+                disponibles | Q(pk=self.instance.siembra_id)
+            )
+        siembra_field.queryset = siembras
         _reemplazar_widget_select(
             siembra_field,
             _SiembraSelect(

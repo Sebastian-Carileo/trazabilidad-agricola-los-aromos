@@ -5,6 +5,7 @@ from django.contrib.auth.models import Group
 
 from .models import Usuario
 from .rbac import ROLE_PERMISSIONS
+from .validators import normalizar_nombre, normalizar_rut, validar_nombre, validar_rut
 
 
 class AccesoForm(AuthenticationForm):
@@ -70,7 +71,30 @@ class AccesoForm(AuthenticationForm):
         return self.cleaned_data
 
 
-class UsuarioCrearForm(forms.ModelForm):
+class UsuarioNombreRutMixin:
+    def clean_rut(self):
+        rut = normalizar_rut(self.cleaned_data["rut"])
+        validar_rut(rut)
+        return rut
+
+    def clean_first_name(self):
+        nombre = normalizar_nombre(self.cleaned_data.get("first_name", ""))
+        validar_nombre(nombre)
+        return nombre
+
+    def clean_last_name(self):
+        apellido = normalizar_nombre(self.cleaned_data.get("last_name", ""))
+        validar_nombre(apellido)
+        return apellido
+
+
+class UsuarioAdminForm(UsuarioNombreRutMixin, forms.ModelForm):
+    class Meta:
+        model = Usuario
+        fields = "__all__"
+
+
+class UsuarioCrearForm(UsuarioNombreRutMixin, forms.ModelForm):
     password = forms.CharField(
         label="Contraseña",
         widget=forms.PasswordInput,
@@ -101,7 +125,7 @@ class UsuarioCrearForm(forms.ModelForm):
         return confirmacion
 
 
-class UsuarioActualizarForm(forms.ModelForm):
+class UsuarioActualizarForm(UsuarioNombreRutMixin, forms.ModelForm):
     class Meta:
         model = Usuario
         fields = ["username", "rut", "first_name", "last_name", "email"]

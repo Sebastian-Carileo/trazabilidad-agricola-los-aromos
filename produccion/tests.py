@@ -27,7 +27,7 @@ class ProduccionAuditTests(TestCase):
         self.usuario = Usuario.objects.create_user(
             username="produccion-audit-test",
             password="test-password",
-            rut="98765432-1",
+            rut="98765432-5",
         )
         self.usuario.groups.add(Group.objects.get(name="Supervisor"))
         self.predio = crear_predio(self.usuario, "Predio Norte", 100)
@@ -36,6 +36,15 @@ class ProduccionAuditTests(TestCase):
         self.cultivo = Cultivo.objects.get(nombre="Tomate")
         self.unidad_siembra = UnidadMedida.objects.get(nombre="Plantín (unidad)")
         self.unidad_cosecha = UnidadMedida.objects.get(nombre="Kilogramos (kg)")
+
+    def crear_operario(self, username):
+        operario = Usuario.objects.create_user(
+            username=username,
+            password="test-password",
+            rut="87654321-4",
+        )
+        operario.groups.add(Group.objects.get(name="Operario"))
+        return operario
 
     def test_formulario_siembra_conserva_campos_y_estilos_de_unidades(self):
         self.client.force_login(self.usuario)
@@ -50,7 +59,7 @@ class ProduccionAuditTests(TestCase):
         self.assertContains(response, 'name="cultivo"')
         self.assertContains(response, "unidades_por_contexto.js")
         self.assertContains(response, "produccion/registro_siembra.js")
-        self.assertContains(response, "Confirmar siembra")
+        self.assertContains(response, "Registrar siembra")
         self.assertContains(response, 'type="date"')
         self.assertContains(response, "/static/predios/js/site.js")
 
@@ -98,8 +107,9 @@ class ProduccionAuditTests(TestCase):
         )
         self.assertNotIn(otro_lote.pk, [item["id"] for item in lotes.json()["results"]])
 
-    def test_registrar_siembra_guarda_pendiente_desde_el_formulario_enriquecido(self):
-        self.client.force_login(self.usuario)
+    def test_operario_registra_siembra_pendiente_desde_el_formulario_enriquecido(self):
+        operario = self.crear_operario("operario-registro")
+        self.client.force_login(operario)
 
         response = self.client.post(
             reverse("produccion:registrar_siembra"),
@@ -119,8 +129,9 @@ class ProduccionAuditTests(TestCase):
         self.assertEqual(siembra.estado, Siembra.Estado.PENDIENTE)
 
     def test_supervisor_puede_confirmar_siembra(self):
+        operario = self.crear_operario("operario-confirma-supervisor")
         siembra = registrar_siembra(
-            self.usuario,
+            operario,
             self.lote,
             self.cultivo,
             self.unidad_siembra,
@@ -148,34 +159,175 @@ class ProduccionAuditTests(TestCase):
             ).exists()
         )
 
-    def test_operario_no_recibe_boton_de_confirmacion(self):
+    def test_calidad_puede_confirmar_siembra(self):
+        operario = self.crear_operario("operario-confirma-calidad")
         siembra = registrar_siembra(
-            self.usuario,
+            operario,
             self.lote,
             self.cultivo,
             self.unidad_siembra,
             10,
             "2026-01-01",
         )
-        operario = Usuario.objects.create_user(
-            username="operario-confirmacion",
+        calidad = Usuario.objects.create_user(
+            username="calidad-confirmacion",
             password="test-password",
-            rut="87654321-1",
+            rut="88765432-8",
         )
-        operario.groups.add(Group.objects.get(name="Operario"))
+        calidad.groups.add(Group.objects.get(name="Calidad"))
 
+        self.client.force_login(calidad)
+        response = self.client.post(
+            reverse("produccion:confirmar_siembra", args=[siembra.pk])
+        )
+
+        siembra.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(siembra.estado, Siembra.Estado.CONFIRMADA)
+        self.assertEqual(siembra.confirmada_por, calidad)
+
+    def test_calidad_puede_sembrar_y_cosechar_sin_confirmacion_externa(self):
+        calidad = Usuario.objects.create_user(
+            username="calidad-produccion",
+            password="test-password",
+            rut="88765432-8",
+        )
+        calidad.groups.add(Group.objects.get(name="Calidad"))
+
+        siembra = registrar_siembra(
+            calidad,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+        cosecha = registrar_cosecha(
+            calidad,
+            siembra,
+            self.unidad_cosecha,
+            5,
+            "2026-02-01",
+        )
+
+        self.assertTrue(calidad.has_perm("produccion.add_siembra"))
+        self.assertTrue(calidad.has_perm("produccion.add_cosecha"))
+        self.assertEqual(siembra.estado, Siembra.Estado.CONFIRMADA)
+        self.assertEqual(siembra.confirmada_por, calidad)
+        self.assertEqual(cosecha.siembra, siembra)
+
+    def test_administrador_puede_sembrar_cosechar_y_autorizar_al_operario(self):
+        administrador = Usuario.objects.create_user(
+            username="administrador-produccion",
+            password="test-password",
+            rut="60000000-4",
+        )
+        administrador.groups.add(Group.objects.get(name="Administrador"))
+
+        siembra_administrador = registrar_siembra(
+            administrador,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+        cosecha_administrador = registrar_cosecha(
+            administrador,
+            siembra_administrador,
+            self.unidad_cosecha,
+            5,
+            "2026-02-01",
+        )
+
+        operario = self.crear_operario("operario-autorizado-admin")
+        siembra_operario = registrar_siembra(
+            operario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-02",
+        )
+        self.client.force_login(administrador)
+        response = self.client.post(
+            reverse("produccion:confirmar_siembra", args=[siembra_operario.pk])
+        )
+        siembra_operario.refresh_from_db()
+
+        self.assertEqual(cosecha_administrador.siembra, siembra_administrador)
+        self.assertEqual(siembra_administrador.estado, Siembra.Estado.CONFIRMADA)
+        self.assertEqual(siembra_operario.confirmada_por, administrador)
+        self.assertEqual(response.status_code, 302)
+
+    def test_operario_no_recibe_boton_de_confirmacion(self):
+        operario = self.crear_operario("operario-confirmacion")
+        siembra = registrar_siembra(
+            operario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
         self.client.force_login(operario)
         response = self.client.get(reverse("produccion:siembras_activas"))
 
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "Confirmar siembra")
+        self.assertContains(
+            response,
+            "Esperando confirmación de la siembra para habilitar la cosecha.",
+        )
 
         response = self.client.post(
             reverse("produccion:confirmar_siembra", args=[siembra.pk])
         )
         self.assertEqual(response.status_code, 403)
 
-    def test_siembra_activa_puede_enviar_sus_datos_a_cosecha(self):
+        confirmar_siembra(self.usuario, siembra)
+        response = self.client.get(reverse("produccion:siembras_activas"))
+        self.assertNotContains(
+            response,
+            "Esperando confirmación de la siembra para habilitar la cosecha.",
+        )
+        self.assertContains(
+            response,
+            f'{reverse("produccion:nueva_cosecha")}?siembra={siembra.pk}',
+        )
+
+    def test_operario_solo_puede_cosechar_siembra_confirmada(self):
+        operario = self.crear_operario("operario-cosecha")
+        siembra = registrar_siembra(
+            operario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+        self.assertTrue(operario.has_perm("produccion.add_cosecha"))
+        with self.assertRaises(ValidationError):
+            registrar_cosecha(
+                operario,
+                siembra,
+                self.unidad_cosecha,
+                5,
+                "2026-02-01",
+            )
+        self.assertFalse(Cosecha.objects.filter(siembra=siembra).exists())
+
+        confirmar_siembra(self.usuario, siembra)
+        cosecha = registrar_cosecha(
+            operario,
+            siembra,
+            self.unidad_cosecha,
+            5,
+            "2026-02-01",
+        )
+        self.assertEqual(cosecha.siembra, siembra)
+
+    def test_supervisor_puede_cosechar_su_siembra_sin_confirmacion_externa(self):
         self.client.force_login(self.usuario)
         siembra = registrar_siembra(
             self.usuario,
@@ -191,9 +343,16 @@ class ProduccionAuditTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "active-sowing-card__badge--crop")
         self.assertContains(response, "active-sowing-card__badge--user")
+        self.assertEqual(siembra.estado, Siembra.Estado.CONFIRMADA)
         self.assertContains(
             response,
             f'{reverse("produccion:nueva_cosecha")}?siembra={siembra.pk}',
+        )
+        self.assertTrue(
+            CosechaRegistroForm()
+            .fields["siembra"]
+            .queryset.filter(pk=siembra.pk)
+            .exists()
         )
 
         response = self.client.get(
@@ -206,6 +365,23 @@ class ProduccionAuditTests(TestCase):
             response.context["form"]["siembra"].value(),
             str(siembra.pk),
         )
+
+    def test_administrador_puede_exportar_historial_csv(self):
+        administrador = Usuario.objects.create_user(
+            username="admin-exportacion",
+            password="test-password",
+            rut="60000000-4",
+        )
+        administrador.groups.add(Group.objects.get(name="Administrador"))
+        self.client.force_login(administrador)
+
+        historial = self.client.get(reverse("produccion:historial"))
+        response = self.client.get(reverse("produccion:exportar"))
+
+        self.assertContains(historial, "Exportar CSV")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/csv")
+        self.assertIn("productividad.csv", response["Content-Disposition"])
 
     def test_siembras_activas_se_filtran_por_ubicacion_o_cultivo(self):
         self.client.force_login(self.usuario)
@@ -287,7 +463,7 @@ class ProduccionAuditTests(TestCase):
 
     def test_formulario_cosecha_carga_acceso_rapido_a_fecha(self):
         self.client.force_login(self.usuario)
-        registrar_siembra(
+        siembra = registrar_siembra(
             self.usuario,
             self.lote,
             self.cultivo,
@@ -295,7 +471,6 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
-
         response = self.client.get(reverse("produccion:nueva_cosecha"))
 
         self.assertEqual(response.status_code, 200)
@@ -364,6 +539,7 @@ class ProduccionAuditTests(TestCase):
 
         auditoria = Auditoria.objects.get(
             usuario=self.usuario,
+            accion="CREAR",
             tipo_objeto="SIEMBRA",
             objeto_id=siembra.pk,
         )
@@ -385,7 +561,6 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
-
         cosecha = registrar_cosecha(
             self.usuario,
             siembra,
@@ -434,6 +609,7 @@ class ProduccionAuditTests(TestCase):
 
         auditoria = Auditoria.objects.get(
             usuario=self.usuario,
+            accion="CREAR",
             tipo_objeto="SIEMBRA",
             objeto_id=siembra.pk,
         )
@@ -449,7 +625,7 @@ class ProduccionAuditTests(TestCase):
         administrador = Usuario.objects.create_user(
             username="admin-catalogos",
             password="test-password",
-            rut="88765432-1",
+            rut="88765432-8",
         )
         administrador.groups.add(Group.objects.get(name="Administrador"))
         cultivo = crear_cultivo(administrador, "Cultivo de prueba")
@@ -569,7 +745,7 @@ class ProduccionAuditTests(TestCase):
 
     def test_siembra_rechaza_unidad_no_permitida_para_el_cultivo(self):
         with self.assertRaises(ValidationError):
-            registrar_siembra(
+            siembra = registrar_siembra(
                 self.usuario,
                 self.lote,
                 self.cultivo,
@@ -605,7 +781,6 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
-
         with self.assertRaises(ValidationError):
             registrar_cosecha(
                 self.usuario,
@@ -803,7 +978,7 @@ class ProduccionAuditTests(TestCase):
             siembra_form.media._js,
         )
 
-        registrar_siembra(
+        siembra = registrar_siembra(
             self.usuario,
             self.lote,
             self.cultivo,
@@ -863,7 +1038,7 @@ class ProduccionAuditTests(TestCase):
         self.assertContains(response, "vDateField")
         self.assertContains(response, "data-cultivos=")
 
-        registrar_siembra(
+        siembra = registrar_siembra(
             self.usuario,
             self.lote,
             self.cultivo,

@@ -1,6 +1,7 @@
 from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
+from django.db import transaction
 
 from .permissions import require_permission
 from .rbac import ROLE_PERMISSIONS
@@ -46,9 +47,9 @@ def crear_usuario(
     usuario = Usuario.objects.create_user(
         username=username,
         password=password,
-        rut=rut,
-        first_name=first_name,
-        last_name=last_name,
+        rut=usuario.rut,
+        first_name=usuario.first_name,
+        last_name=usuario.last_name,
         email=email,
     )
 
@@ -76,12 +77,12 @@ def actualizar_usuario(
 ):
     require_permission(actor, "usuarios.change_usuario")
 
-    cambios = {
-        "username": (usuario.username, username),
-        "rut": (usuario.rut, rut),
-        "first_name": (usuario.first_name, first_name),
-        "last_name": (usuario.last_name, last_name),
-        "email": (usuario.email, email),
+    valores_anteriores = {
+        "username": usuario.username,
+        "rut": usuario.rut,
+        "first_name": usuario.first_name,
+        "last_name": usuario.last_name,
+        "email": usuario.email,
     }
 
     usuario.username = username
@@ -90,6 +91,13 @@ def actualizar_usuario(
     usuario.last_name = last_name
     usuario.email = email
     usuario.full_clean()
+    cambios = {
+        "username": (valores_anteriores["username"], usuario.username),
+        "rut": (valores_anteriores["rut"], usuario.rut),
+        "first_name": (valores_anteriores["first_name"], usuario.first_name),
+        "last_name": (valores_anteriores["last_name"], usuario.last_name),
+        "email": (valores_anteriores["email"], usuario.email),
+    }
     usuario.save()
 
     registrar_edicion(
@@ -197,6 +205,46 @@ def asignar_rol(actor, usuario, nombre_rol):
         valor_anterior=", ".join(roles_anteriores) or "(sin roles)",
         valor_nuevo=", ".join(roles_nuevos),
     )
+
+    return usuario
+
+
+def reasignar_rol(actor, usuario, nombre_rol):
+    require_permission(actor, "usuarios.asignar_rol")
+    if nombre_rol not in ROLE_PERMISSIONS:
+        raise ValidationError(f"El rol {nombre_rol} no es válido.")
+
+    roles_actuales = list(
+        usuario.groups.filter(name__in=ROLE_PERMISSIONS).order_by("name")
+    )
+    if len(roles_actuales) != 1:
+        raise ValidationError(
+            "Solo se puede reasignar el rol de un usuario que tenga exactamente uno."
+        )
+
+    rol_actual = roles_actuales[0]
+    if rol_actual.name == nombre_rol:
+        raise ValidationError("El usuario ya tiene ese rol asignado.")
+
+    nuevo_grupo = Group.objects.get(name=nombre_rol)
+    roles_anteriores = sorted(usuario.groups.values_list("name", flat=True))
+    with transaction.atomic():
+        usuario.groups.remove(rol_actual)
+        usuario.groups.add(nuevo_grupo)
+        roles_nuevos = sorted(usuario.groups.values_list("name", flat=True))
+
+        registrar_auditoria(
+            usuario=actor,
+            accion=ACCION_ASIGNAR_ROL,
+            tipo_objeto=OBJETO_USUARIO,
+            objeto_afectado=_etiqueta_usuario(usuario),
+            objeto_id=usuario.pk,
+            valor_anterior=", ".join(roles_anteriores) or "(sin roles)",
+            valor_nuevo=", ".join(roles_nuevos),
+        )
+
+    for atributo in ("_perm_cache", "_user_perm_cache", "_group_perm_cache"):
+        usuario.__dict__.pop(atributo, None)
 
     return usuario
 

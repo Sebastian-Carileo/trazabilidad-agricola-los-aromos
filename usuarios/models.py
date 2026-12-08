@@ -1,5 +1,13 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
+
+from .validators import (
+    normalizar_nombre,
+    normalizar_rut,
+    validar_nombre,
+    validar_rut,
+)
 
 
 class Usuario(AbstractUser):
@@ -19,6 +27,28 @@ class Usuario(AbstractUser):
 
     def __str__(self):
         return f"{self.first_name} {self.last_name} ({self.rut})"
+
+    def clean(self):
+        super().clean()
+        errors = {}
+
+        if self.rut:
+            try:
+                self.rut = normalizar_rut(self.rut)
+                validar_rut(self.rut)
+            except ValidationError as error:
+                errors["rut"] = error
+
+        for field in ("first_name", "last_name"):
+            nombre = normalizar_nombre(getattr(self, field))
+            setattr(self, field, nombre)
+            try:
+                validar_nombre(nombre)
+            except ValidationError as error:
+                errors[field] = error
+
+        if errors:
+            raise ValidationError(errors)
 
     @property
     def es_administrador(self):

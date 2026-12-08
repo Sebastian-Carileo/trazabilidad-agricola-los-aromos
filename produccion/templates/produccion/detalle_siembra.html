@@ -77,7 +77,7 @@
     <section class="section-block panel panel__body" aria-labelledby="harvest-title">
         <div class="section-heading">
             <h2 id="harvest-title">Cosecha asociada</h2>
-            {% if siembra.esta_activa and perms.produccion.add_cosecha %}
+            {% if siembra.esta_activa and siembra.estado == "CONFIRMADA" and perms.produccion.add_cosecha %}
                 <a class="primary-button" href="{% url 'produccion:nueva_cosecha' %}">
                     Registrar cosecha
                 </a>
@@ -108,7 +108,13 @@
                 </a>
             {% endif %}
         {% else %}
-            <p class="muted">Aún no se ha registrado una cosecha para esta siembra.</p>
+            {% if siembra.estado == "PENDIENTE" and perms.produccion.add_cosecha and not perms.produccion.confirmar_siembra %}
+                <p class="muted" role="status">
+                    Esperando confirmación de la siembra para habilitar la cosecha.
+                </p>
+            {% else %}
+                <p class="muted">Aún no se ha registrado una cosecha para esta siembra.</p>
+            {% endif %}
         {% endif %}
     </section>
 {% endblock %}

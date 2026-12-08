@@ -19,7 +19,20 @@ from .services import (
     crear_usuario,
     desactivar_usuario,
     quitar_rol,
+    reasignar_rol,
 )
+from .rbac import ROLE_PERMISSIONS
+
+
+def _rol_negocio(usuario):
+    return next(
+        (
+            grupo
+            for grupo in usuario.groups.all()
+            if grupo.name in ROLE_PERMISSIONS
+        ),
+        None,
+    )
 
 
 @login_required
@@ -33,11 +46,14 @@ def lista_usuarios_view(request):
         usuarios = usuarios.filter(
             username__icontains=consulta
         ) | usuarios.filter(rut__icontains=consulta)
+    usuarios = list(usuarios.distinct())
+    for usuario in usuarios:
+        usuario.rol_negocio = _rol_negocio(usuario)
     return render(
         request,
         "usuarios/lista.html",
         {
-            "usuarios": usuarios.distinct(),
+            "usuarios": usuarios,
             "consulta": consulta,
             "total_usuarios": total_usuarios,
             "total_administradores": Usuario.objects.filter(
@@ -60,6 +76,7 @@ def detalle_usuario_view(request, usuario_id):
         Usuario.objects.prefetch_related("groups"),
         pk=usuario_id,
     )
+    usuario.rol_negocio = _rol_negocio(usuario)
     return render(request, "usuarios/detalle.html", {"usuario": usuario})
 
 
@@ -178,6 +195,10 @@ def activar_usuario_view(request, usuario_id):
 @require_http_methods(["GET", "POST"])
 def asignar_rol_view(request, usuario_id):
     usuario = get_object_or_404(Usuario, pk=usuario_id)
+    if _rol_negocio(usuario):
+        messages.info(request, "El usuario ya tiene un rol; usa Reasignar rol.")
+        return redirect("usuarios:reasignar_rol", usuario_id=usuario.pk)
+
     form = AsignarRolForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
@@ -191,6 +212,56 @@ def asignar_rol_view(request, usuario_id):
         request,
         "usuarios/formulario.html",
         {"form": form, "titulo": "Asignar rol", "boton": "Asignar rol"},
+    )
+
+
+@login_required
+@permission_required("usuarios.asignar_rol", raise_exception=True)
+@require_http_methods(["GET", "POST"])
+def reasignar_rol_view(request, usuario_id):
+    usuario = get_object_or_404(
+        Usuario.objects.prefetch_related("groups"),
+        pk=usuario_id,
+    )
+    roles_actuales = [
+        grupo
+        for grupo in usuario.groups.all()
+        if grupo.name in ROLE_PERMISSIONS
+    ]
+    if len(roles_actuales) != 1:
+        messages.error(
+            request,
+            "Solo se puede reasignar el rol de un usuario con exactamente uno.",
+        )
+        return redirect("usuarios:lista")
+
+    rol_actual = roles_actuales[0]
+    form = AsignarRolForm(request.POST or None)
+    form.fields["nombre_rol"].choices = [
+        (nombre, nombre)
+        for nombre in ROLE_PERMISSIONS
+        if nombre != rol_actual.name
+    ]
+    if request.method == "POST" and form.is_valid():
+        try:
+            reasignar_rol(
+                request.user,
+                usuario,
+                form.cleaned_data["nombre_rol"],
+            )
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, "El rol fue reasignado correctamente.")
+            return redirect("usuarios:lista")
+    return render(
+        request,
+        "usuarios/formulario.html",
+        {
+            "form": form,
+            "titulo": "Reasignar rol",
+            "boton": "Reasignar rol",
+        },
     )
 
 
