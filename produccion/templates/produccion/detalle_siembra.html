@@ -43,10 +43,35 @@
                 <dd>{{ siembra.usuario }}</dd>
             </div>
             <div class="detail-item">
+                <dt>Estado</dt>
+                <dd>
+                    {% if siembra.estado == "CONFIRMADA" %}
+                        <span class="badge badge--success">Confirmada</span>
+                    {% elif siembra.estado == "PENDIENTE" %}
+                        <span class="badge badge--muted">Pendiente de confirmación</span>
+                    {% elif siembra.estado == "ANULADA" %}
+                        <span class="badge badge--muted">Anulada</span>
+                    {% else %}
+                        <span class="badge badge--muted">Registro previo</span>
+                    {% endif %}
+                </dd>
+            </div>
+            <div class="detail-item">
                 <dt>Lote</dt>
                 <dd>{{ siembra.lote }}</dd>
             </div>
         </dl>
+        {% if siembra.estado == "PENDIENTE" and perms.produccion.confirmar_siembra %}
+            <form class="section-block"
+                  method="post"
+                  action="{% url 'produccion:confirmar_siembra' siembra.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{% url 'produccion:detalle_siembra' siembra.pk %}">
+                <button class="primary-button" type="submit">
+                    Confirmar siembra
+                </button>
+            </form>
+        {% endif %}
     </section>
 
     <section class="section-block panel panel__body" aria-labelledby="harvest-title">

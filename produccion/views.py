@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
+from django.utils.http import url_has_allowed_host_and_scheme
 
 import csv
 
@@ -22,6 +23,7 @@ from .services import (
     actualizar_cultivo,
     actualizar_siembra,
     actualizar_unidad_medida,
+    confirmar_siembra,
     crear_cultivo,
     crear_unidad_medida,
     registrar_cosecha,
@@ -195,6 +197,30 @@ def registrar_siembra_view(request):
             "siembra_summary": True,
         },
     )
+
+
+@login_required
+@permission_required("produccion.confirmar_siembra", raise_exception=True)
+@require_http_methods(["POST"])
+def confirmar_siembra_view(request, siembra_id):
+    siembra = get_object_or_404(Siembra, pk=siembra_id)
+
+    try:
+        confirmar_siembra(request.user, siembra)
+    except ValidationError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, "La siembra fue confirmada correctamente.")
+
+    siguiente = request.POST.get("next")
+    if siguiente and url_has_allowed_host_and_scheme(
+        siguiente,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return redirect(siguiente)
+
+    return redirect("produccion:nueva_siembra")
 
 
 @login_required

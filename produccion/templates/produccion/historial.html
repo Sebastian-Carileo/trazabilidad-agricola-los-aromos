@@ -71,6 +71,7 @@
                         <th scope="col">Lote</th>
                         <th scope="col">Cantidad</th>
                         <th scope="col">Usuario</th>
+                        <th scope="col">Estado</th>
                         <th scope="col">Acciones</th>
                     </tr>
                 </thead>
@@ -83,11 +84,32 @@
                             <td>{{ siembra.cantidad_sembrada }} {{ siembra.unidad_medida }}</td>
                             <td>{{ siembra.usuario }}</td>
                             <td>
+                                {% if siembra.estado == "CONFIRMADA" %}
+                                    <span class="badge badge--success">Confirmada</span>
+                                {% elif siembra.estado == "PENDIENTE" %}
+                                    <span class="badge badge--muted">Pendiente</span>
+                                {% elif siembra.estado == "ANULADA" %}
+                                    <span class="badge badge--muted">Anulada</span>
+                                {% else %}
+                                    <span class="badge badge--muted">Registro previo</span>
+                                {% endif %}
+                            </td>
+                            <td>
                                 <div class="action-list">
                                     <a class="secondary-button"
                                        href="{% url 'produccion:detalle_siembra' siembra.pk %}">
                                         Detalle
                                     </a>
+                                    {% if siembra.estado == "PENDIENTE" and perms.produccion.confirmar_siembra %}
+                                        <form method="post"
+                                              action="{% url 'produccion:confirmar_siembra' siembra.pk %}">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="next" value="{% url 'produccion:historial' %}">
+                                            <button class="primary-button" type="submit">
+                                                Confirmar
+                                            </button>
+                                        </form>
+                                    {% endif %}
                                     {% if perms.produccion.change_siembra %}
                                         <a class="secondary-button"
                                            href="{% url 'produccion:editar_siembra' siembra.pk %}">
@@ -99,7 +121,7 @@
                         </tr>
                     {% empty %}
                         <tr>
-                            <td class="empty-state" colspan="6">
+                            <td class="empty-state" colspan="7">
                                 {% if consulta %}
                                     No hay siembras que coincidan con ese cultivo.
                                 {% else %}

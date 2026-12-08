@@ -103,10 +103,24 @@
                         </div>
                     </dl>
 
-                    <a class="primary-button"
-                       href="{% url 'produccion:nueva_cosecha' %}?siembra={{ siembra.pk }}">
-                        Cosechar
-                    </a>
+                    <div class="action-list">
+                        {% if siembra.estado == "PENDIENTE" and perms.produccion.confirmar_siembra %}
+                            <form method="post"
+                                  action="{% url 'produccion:confirmar_siembra' siembra.pk %}">
+                                {% csrf_token %}
+                                <input type="hidden" name="next" value="{% url 'produccion:siembras_activas' %}">
+                                <button class="primary-button" type="submit">
+                                    Confirmar siembra
+                                </button>
+                            </form>
+                        {% elif siembra.estado == "CONFIRMADA" %}
+                            <span class="badge badge--success">Confirmada</span>
+                        {% endif %}
+                        <a class="secondary-button"
+                           href="{% url 'produccion:nueva_cosecha' %}?siembra={{ siembra.pk }}">
+                            Cosechar
+                        </a>
+                    </div>
                 </article>
             {% endfor %}
         </section>

@@ -1,8 +1,11 @@
 from produccion.models import Cosecha, Cultivo, Siembra, UnidadMedida
+from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from auditoria.services import registrar_auditoria, registrar_edicion
 
 from auditoria.constants import (
+    ACCION_CONFIRMAR,
     ACCION_CREAR,
     OBJETO_COSECHA,
     OBJETO_CULTIVO,
@@ -131,6 +134,37 @@ def registrar_siembra(
         valor_nuevo=(
             f"Siembra registrada: " f"{cantidad_sembrada} " f"{unidad_medida.nombre}"
         ),
+    )
+
+    return siembra
+
+
+def confirmar_siembra(usuario, siembra):
+    require_permission(usuario, "produccion.confirmar_siembra")
+
+    if siembra.estado == Siembra.Estado.CONFIRMADA:
+        raise ValidationError("La siembra ya está confirmada.")
+
+    if siembra.estado != Siembra.Estado.PENDIENTE:
+        raise ValidationError(
+            "Solo pueden confirmarse siembras pendientes de confirmación."
+        )
+
+    siembra.estado = Siembra.Estado.CONFIRMADA
+    siembra.confirmada_por = usuario
+    siembra.confirmada_en = timezone.now()
+    siembra.save(update_fields=["estado", "confirmada_por", "confirmada_en"])
+
+    registrar_auditoria(
+        usuario=usuario,
+        accion=ACCION_CONFIRMAR,
+        tipo_objeto=OBJETO_SIEMBRA,
+        objeto_afectado=(
+            f"{siembra.cultivo.nombre} - {_ruta_lote(siembra.lote)}"
+        ),
+        objeto_id=siembra.pk,
+        valor_anterior="Pendiente de confirmación",
+        valor_nuevo=f"Confirmada por {usuario.get_full_name() or usuario.username}",
     )
 
     return siembra

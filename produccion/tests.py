@@ -14,6 +14,7 @@ from .services import (
     actualizar_cultivo,
     actualizar_siembra,
     actualizar_unidad_medida,
+    confirmar_siembra,
     crear_cultivo,
     crear_unidad_medida,
     registrar_cosecha,
@@ -116,6 +117,63 @@ class ProduccionAuditTests(TestCase):
         self.assertRedirects(response, reverse("produccion:nueva_siembra"))
         siembra = Siembra.objects.get(lote=self.lote)
         self.assertEqual(siembra.estado, Siembra.Estado.PENDIENTE)
+
+    def test_supervisor_puede_confirmar_siembra(self):
+        siembra = registrar_siembra(
+            self.usuario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+
+        self.client.force_login(self.usuario)
+        response = self.client.post(
+            reverse("produccion:confirmar_siembra", args=[siembra.pk]),
+            {"next": reverse("produccion:siembras_activas")},
+        )
+
+        siembra.refresh_from_db()
+        self.assertRedirects(response, reverse("produccion:siembras_activas"))
+        self.assertEqual(siembra.estado, Siembra.Estado.CONFIRMADA)
+        self.assertEqual(siembra.confirmada_por, self.usuario)
+        self.assertIsNotNone(siembra.confirmada_en)
+        self.assertTrue(
+            Auditoria.objects.filter(
+                usuario=self.usuario,
+                accion="CONFIRMAR",
+                tipo_objeto="SIEMBRA",
+                objeto_id=siembra.pk,
+            ).exists()
+        )
+
+    def test_operario_no_recibe_boton_de_confirmacion(self):
+        siembra = registrar_siembra(
+            self.usuario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+        operario = Usuario.objects.create_user(
+            username="operario-confirmacion",
+            password="test-password",
+            rut="87654321-1",
+        )
+        operario.groups.add(Group.objects.get(name="Operario"))
+
+        self.client.force_login(operario)
+        response = self.client.get(reverse("produccion:siembras_activas"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "Confirmar siembra")
+
+        response = self.client.post(
+            reverse("produccion:confirmar_siembra", args=[siembra.pk])
+        )
+        self.assertEqual(response.status_code, 403)
 
     def test_siembra_activa_puede_enviar_sus_datos_a_cosecha(self):
         self.client.force_login(self.usuario)

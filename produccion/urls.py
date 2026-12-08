@@ -10,6 +10,7 @@ urlpatterns = [
     path("produccion/siembras/nueva/", views.nueva_siembra_view, name="nueva_siembra"),
     path("produccion/siembras/activas/", views.siembras_activas_view, name="siembras_activas"),
     path("produccion/siembras/nueva/registrar/", views.registrar_siembra_view, name="registrar_siembra"),
+    path("produccion/siembras/<int:siembra_id>/confirmar/", views.confirmar_siembra_view, name="confirmar_siembra"),
     path("produccion/api/sectores/", views.sectores_por_predio_view, name="sectores_por_predio"),
     path("produccion/api/lotes/", views.lotes_por_sector_view, name="lotes_por_sector"),
     path("produccion/cosechas/nueva/", views.registrar_cosecha_view, name="nueva_cosecha"),

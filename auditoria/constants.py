@@ -22,6 +22,8 @@ ACCION_ASIGNAR_ROL = "ASIGNAR_ROL"
 
 ACCION_QUITAR_ROL = "QUITAR_ROL"
 
+ACCION_CONFIRMAR = "CONFIRMAR"
+
 
 # ==========================
 # Objetos auditables
