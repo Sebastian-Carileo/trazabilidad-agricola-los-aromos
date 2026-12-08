@@ -1,16 +1,19 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 import csv
 
+from predios.models import Lote, Predio, Sector
+
 from .forms import (
     CosechaRegistroForm,
     CultivoForm,
     SiembraRegistroForm,
+    SiembrasActivasFilterForm,
     UnidadMedidaForm,
 )
 from .models import Cosecha, Cultivo, Siembra, UnidadMedida
@@ -24,6 +27,12 @@ from .services import (
     registrar_cosecha,
     registrar_siembra,
 )
+
+
+def _siembras_activas():
+    return Siembra.objects.filter(cosecha__isnull=True).exclude(
+        estado=Siembra.Estado.ANULADA
+    )
 
 
 @login_required
@@ -58,6 +67,106 @@ def historial_productivo_view(request):
 
 @login_required
 @permission_required("produccion.add_siembra", raise_exception=True)
+def nueva_siembra_view(request):
+    cantidad_siembras_activas = _siembras_activas().count()
+    return render(
+        request,
+        "produccion/siembras.html",
+        {"cantidad_siembras_activas": cantidad_siembras_activas},
+    )
+
+
+@login_required
+@permission_required("produccion.view_siembra", raise_exception=True)
+def siembras_activas_view(request):
+    filter_form = SiembrasActivasFilterForm(request.GET)
+    siembras = _siembras_activas().select_related(
+        "lote__sector__predio",
+        "cultivo",
+        "unidad_medida",
+        "usuario",
+    )
+    if filter_form.is_valid():
+        filtros = filter_form.cleaned_data
+        if filtros["predio"]:
+            siembras = siembras.filter(
+                lote__sector__predio=filtros["predio"],
+            )
+        if filtros["sector"]:
+            siembras = siembras.filter(lote__sector=filtros["sector"])
+        if filtros["cultivo"]:
+            siembras = siembras.filter(cultivo=filtros["cultivo"])
+        filtros_aplicados = any(filtros.values())
+    else:
+        filtros_aplicados = False
+
+    filtros_enviados = any(
+        request.GET.get(name)
+        for name in ("predio", "sector", "cultivo")
+    )
+    return render(
+        request,
+        "produccion/siembras_activas.html",
+        {
+            "siembras": siembras,
+            "filter_form": filter_form,
+            "filtros_aplicados": filtros_aplicados,
+            "filtros_enviados": filtros_enviados,
+        },
+    )
+
+
+@login_required
+@permission_required("predios.view_sector", raise_exception=True)
+@require_http_methods(["GET"])
+def sectores_por_predio_view(request):
+    try:
+        predio_id = int(request.GET["predio"])
+    except (KeyError, ValueError):
+        return JsonResponse({"error": "Selecciona un predio válido."}, status=400)
+
+    predio = get_object_or_404(Predio.objects.only("pk"), pk=predio_id)
+    sectores = Sector.objects.filter(
+        predio=predio,
+        is_active=True,
+    ).order_by("nombre")
+    return JsonResponse(
+        {
+            "results": [
+                {"id": sector.pk, "nombre": sector.nombre}
+                for sector in sectores
+            ]
+        }
+    )
+
+
+@login_required
+@permission_required("predios.view_lote", raise_exception=True)
+@require_http_methods(["GET"])
+def lotes_por_sector_view(request):
+    try:
+        sector_id = int(request.GET["sector"])
+    except (KeyError, ValueError):
+        return JsonResponse({"error": "Selecciona un sector válido."}, status=400)
+
+    sector = get_object_or_404(Sector.objects.only("pk"), pk=sector_id)
+    lotes = Lote.objects.filter(
+        sector=sector,
+        sector__is_active=True,
+        is_active=True,
+    ).order_by("nombre")
+    return JsonResponse(
+        {
+            "results": [
+                {"id": lote.pk, "nombre": lote.nombre}
+                for lote in lotes
+            ]
+        }
+    )
+
+
+@login_required
+@permission_required("produccion.add_siembra", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def registrar_siembra_view(request):
     form = SiembraRegistroForm(request.POST or None)
@@ -75,11 +184,16 @@ def registrar_siembra_view(request):
             form.add_error(None, error)
         else:
             messages.success(request, "La siembra se registró correctamente.")
-            return redirect("produccion:historial")
+            return redirect("produccion:nueva_siembra")
     return render(
         request,
         "produccion/formulario.html",
-        {"form": form, "titulo": "Registrar siembra", "boton": "Registrar siembra"},
+        {
+            "form": form,
+            "titulo": "Registrar siembra",
+            "boton": "Confirmar siembra",
+            "siembra_summary": True,
+        },
     )
 
 
@@ -87,7 +201,10 @@ def registrar_siembra_view(request):
 @permission_required("produccion.add_cosecha", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def registrar_cosecha_view(request):
-    form = CosechaRegistroForm(request.POST or None)
+    initial = {}
+    if request.method == "GET" and request.GET.get("siembra"):
+        initial["siembra"] = request.GET["siembra"]
+    form = CosechaRegistroForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
             registrar_cosecha(
@@ -105,7 +222,12 @@ def registrar_cosecha_view(request):
     return render(
         request,
         "produccion/formulario.html",
-        {"form": form, "titulo": "Registrar cosecha", "boton": "Registrar cosecha"},
+        {
+            "form": form,
+            "titulo": "Registrar cosecha",
+            "boton": "Confirmar cosecha",
+            "cosecha_summary": True,
+        },
     )
 
 

@@ -1,4 +1,5 @@
 from django.db import models
+from django.db.models import Q
 
 from usuarios.models import Usuario
 from predios.models import Lote
@@ -78,10 +79,31 @@ def _unidad_permitida(cultivo_id, unidad_medida_id, etapa):
 
 
 class Siembra(models.Model):
+    class Estado(models.TextChoices):
+        PENDIENTE = "PENDIENTE", "Pendiente de confirmación"
+        CONFIRMADA = "CONFIRMADA", "Confirmada"
+        ANULADA = "ANULADA", "Anulada"
+        LEGACY = "LEGACY", "Registro previo al flujo de confirmación"
 
     lote = models.ForeignKey(Lote, on_delete=models.PROTECT)
 
     usuario = models.ForeignKey(Usuario, on_delete=models.PROTECT)
+
+    estado = models.CharField(
+        max_length=12,
+        choices=Estado.choices,
+        default=Estado.PENDIENTE,
+    )
+
+    confirmada_por = models.ForeignKey(
+        Usuario,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="siembras_confirmadas",
+    )
+
+    confirmada_en = models.DateTimeField(null=True, blank=True)
 
     cultivo = models.ForeignKey(Cultivo, on_delete=models.PROTECT)
 
@@ -101,6 +123,25 @@ class Siembra(models.Model):
                 "exportar_reporte_productividad",
                 "Puede exportar reportes de productividad",
             ),
+            ("confirmar_siembra", "Puede confirmar siembras"),
+            ("anular_siembra", "Puede anular siembras pendientes"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(
+                        estado="CONFIRMADA",
+                        confirmada_por__isnull=False,
+                        confirmada_en__isnull=False,
+                    )
+                    | Q(
+                        estado__in=["PENDIENTE", "ANULADA", "LEGACY"],
+                        confirmada_por__isnull=True,
+                        confirmada_en__isnull=True,
+                    )
+                ),
+                name="siembra_estado_confirmacion",
+            ),
         ]
 
     def __str__(self):
@@ -111,7 +152,7 @@ class Siembra(models.Model):
     @property
     def esta_activa(self):
 
-        return not hasattr(self, "cosecha")
+        return self.estado != self.Estado.ANULADA and not hasattr(self, "cosecha")
 
     def clean(self):
         if (
@@ -141,6 +182,7 @@ class Siembra(models.Model):
             Siembra.objects.filter(lote_id=self.lote_id)
             .exclude(pk=self.pk)
             .filter(cosecha__isnull=True)
+            .exclude(estado=self.Estado.ANULADA)
             .exists()
         )
 

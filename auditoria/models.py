@@ -11,6 +11,8 @@ TIPOS_ACCION = [
     ("LOGOUT", "Cierre de sesión"),
     ("ASIGNAR_ROL", "Asignar rol"),
     ("QUITAR_ROL", "Quitar rol"),
+    ("CONFIRMAR", "Confirmar"),
+    ("ANULAR", "Anular"),
 ]
 
 

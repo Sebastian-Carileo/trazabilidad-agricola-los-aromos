@@ -10,39 +10,17 @@
 </head>
 <body class="login-page">
     <main class="login-shell">
-        <section class="login-intro" aria-labelledby="brand-title">
-            <div class="login-brand">
-                <span class="login-brand__mark" aria-hidden="true">LA</span>
-                <span>
-                    <strong id="brand-title">Agrícola Los Aromos</strong>
-                    <span>Gestión agrícola</span>
-                </span>
-            </div>
-
-            <div class="login-intro__copy">
-                <p class="login-kicker">Del campo a tu mesa</p>
-                <h1>Trazabilidad para cada etapa de producción.</h1>
-                <p>
-                    Gestiona predios, cultivos y cosechas desde una plataforma
-                    centralizada.
-                </p>
-            </div>
-
+        <section class="login-intro" aria-label="Agrícola Los Aromos">
             <img class="login-illustration"
                  src="{% static 'usuarios/images/logo-aromo-florido.png' %}"
                  alt="Logotipo de Agrícola Los Aromos con aromo florido">
-
-            <p class="login-intro__footer">
-                Cultivamos con responsabilidad. Registramos cada paso.
-            </p>
         </section>
 
         <section class="login-panel" aria-labelledby="login-title">
             <div class="login-box">
-                <p class="login-kicker">Portal de acceso</p>
                 <h2 id="login-title">Iniciar sesión</h2>
                 <p class="login-description">
-                    Ingresa tus credenciales para continuar.
+                    Sistema de Gestión y Trazabilidad Agrícola
                 </p>
 
                 {% if form.non_field_errors %}

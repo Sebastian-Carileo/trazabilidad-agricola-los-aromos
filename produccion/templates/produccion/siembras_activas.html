@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}Siembras activas | Producción{% endblock %}
+{% block main_class %}main-content--wide{% endblock %}
+
+{% block content %}
+    <header class="page-heading">
+        <div class="page-heading__copy">
+            <p class="eyebrow">Gestión de producción</p>
+            <h1>Siembras activas</h1>
+            <p class="page-description">
+                Registros sin cosecha asociada. Selecciona «Cosechar» para continuar
+                con los datos de la siembra.
+            </p>
+        </div>
+        <a class="secondary-button" href="{% url 'produccion:nueva_siembra' %}">
+            Volver a siembras
+        </a>
+    </header>
+
+    <section class="active-sowing-filters" aria-label="Filtros de siembras activas">
+        <div class="active-sowing-filter">
+            <h2 class="active-sowing-filter__title">Filtrar por predio</h2>
+            <form class="filter-form"
+                  method="get"
+                  aria-label="Filtrar por predio"
+                  data-sowing-location-filter>
+                <label class="filter-form__field">
+                    <span>{{ filter_form.predio.label }}</span>
+                    {{ filter_form.predio }}
+                </label>
+                <label class="filter-form__field"
+                       data-sector-filter
+                       hidden>
+                    <span>{{ filter_form.sector.label }}</span>
+                    {{ filter_form.sector }}
+                </label>
+                <button class="primary-button" type="submit">Filtrar</button>
+            </form>
+        </div>
+        <div class="active-sowing-filter">
+            <h2 class="active-sowing-filter__title">Filtrar por cultivo</h2>
+            <form class="filter-form"
+                  method="get"
+                  aria-label="Filtrar por cultivo">
+                <label class="filter-form__field">
+                    <span>{{ filter_form.cultivo.label }}</span>
+                    {{ filter_form.cultivo }}
+                </label>
+                <button class="primary-button" type="submit">Filtrar</button>
+            </form>
+        </div>
+    </section>
+
+    {% if filtros_enviados %}
+        <p class="active-sowing-filters__clear">
+            <a class="secondary-button active-sowing-filters__reset"
+               href="{% url 'produccion:siembras_activas' %}">
+                <svg viewBox="0 0 24 24"
+                     aria-hidden="true"
+                     focusable="false">
+                    <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" />
+                </svg>
+                <span>Quitar filtros</span>
+            </a>
+        </p>
+    {% endif %}
+
+    {% if filter_form.errors %}
+        <div class="form-error-summary" role="alert">
+            {% for field in filter_form %}
+                {% for error in field.errors %}
+                    <p>{{ error }}</p>
+                {% endfor %}
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if siembras %}
+        <section class="active-sowing-list" aria-label="Lista de siembras activas">
+            {% for siembra in siembras %}
+                <article class="active-sowing-card">
+                    <div class="active-sowing-card__badges">
+                        <span class="active-sowing-card__badge active-sowing-card__badge--crop">
+                            {{ siembra.cultivo.nombre }}
+                        </span>
+                        <span class="active-sowing-card__badge active-sowing-card__badge--user">
+                            {{ siembra.usuario.get_full_name|default:siembra.usuario.username }}
+                        </span>
+                    </div>
+
+                    <h2>{{ siembra.lote.sector.predio.nombre }} / {{ siembra.lote.sector.nombre }}</h2>
+                    <p class="active-sowing-card__lot">Lote {{ siembra.lote.nombre }}</p>
+
+                    <dl class="active-sowing-card__details">
+                        <div>
+                            <dt>Fecha de siembra</dt>
+                            <dd>{{ siembra.fecha_siembra|date:"d/m/Y" }}</dd>
+                        </div>
+                        <div>
+                            <dt>Cantidad</dt>
+                            <dd>{{ siembra.cantidad_sembrada }} {{ siembra.unidad_medida.nombre }}</dd>
+                        </div>
+                    </dl>
+
+                    <a class="primary-button"
+                       href="{% url 'produccion:nueva_cosecha' %}?siembra={{ siembra.pk }}">
+                        Cosechar
+                    </a>
+                </article>
+            {% endfor %}
+        </section>
+    {% else %}
+        <section class="empty-state" aria-label="Sin siembras activas">
+            {% if filtros_aplicados %}
+                <h2>No hay siembras que coincidan con los filtros</h2>
+                <p>Prueba con otros criterios o limpia los filtros para ver todas las siembras activas.</p>
+                <a class="secondary-button active-sowing-filters__reset"
+                   href="{% url 'produccion:siembras_activas' %}">
+                    <svg viewBox="0 0 24 24"
+                         aria-hidden="true"
+                         focusable="false">
+                        <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5" />
+                    </svg>
+                    <span>Quitar filtros</span>
+                </a>
+            {% else %}
+                <h2>No hay siembras activas</h2>
+                <p>Cuando registres una siembra aparecerá aquí hasta que tenga una cosecha.</p>
+                <a class="primary-button" href="{% url 'produccion:registrar_siembra' %}">
+                    Registrar nueva siembra
+                </a>
+            {% endif %}
+        </section>
+    {% endif %}
+{% endblock %}
+
+{% block scripts %}
+    {{ filter_form.media }}
+{% endblock %}

@@ -2,6 +2,8 @@ from django import forms
 from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
 from django.db.models import Q
 
+from predios.models import Lote, Predio, Sector
+
 from .models import Cosecha, Cultivo, Siembra, UnidadMedida, UnidadPermitida
 
 
@@ -100,6 +102,17 @@ class SiembraForm(forms.ModelForm):
 
 
 class SiembraRegistroForm(forms.ModelForm):
+    predio = forms.ModelChoiceField(
+        queryset=Predio.objects.none(),
+        label="Predio",
+        empty_label="Selecciona un predio",
+    )
+    sector = forms.ModelChoiceField(
+        queryset=Sector.objects.none(),
+        label="Sector",
+        empty_label="Selecciona un sector",
+    )
+
     class Meta:
         model = Siembra
         fields = ["lote", "cultivo", "unidad_medida", "fecha_siembra", "cantidad_sembrada"]
@@ -114,6 +127,47 @@ class SiembraRegistroForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            self.initial.setdefault(
+                "predio",
+                self.instance.lote.sector.predio_id,
+            )
+            self.initial.setdefault("sector", self.instance.lote.sector_id)
+
+        predio_value = (
+            self.data.get("predio")
+            if self.is_bound
+            else self.initial.get("predio")
+        )
+        sector_value = (
+            self.data.get("sector")
+            if self.is_bound
+            else self.initial.get("sector")
+        )
+        predio_id = _id_desde_valor(predio_value)
+        sector_id = _id_desde_valor(sector_value)
+
+        self.fields["predio"].queryset = Predio.objects.order_by("nombre")
+
+        sectores = Sector.objects.filter(is_active=True)
+        lotes = Lote.objects.filter(is_active=True, sector__is_active=True)
+        if self.instance.pk:
+            sectores = sectores | Sector.objects.filter(
+                pk=self.instance.lote.sector_id
+            )
+            lotes = lotes | Lote.objects.filter(pk=self.instance.lote_id)
+
+        self.fields["sector"].queryset = (
+            sectores.filter(predio_id=predio_id).order_by("nombre")
+            if predio_id is not None
+            else Sector.objects.none()
+        )
+        self.fields["lote"].queryset = (
+            lotes.filter(sector_id=sector_id).order_by("nombre")
+            if sector_id is not None
+            else Lote.objects.none()
+        )
+
         unidades, cultivos_por_unidad = _opciones_para_etapa(
             UnidadPermitida.Etapa.SIEMBRA
         )
@@ -127,15 +181,106 @@ class SiembraRegistroForm(forms.ModelForm):
                 choices=unidad_field.choices,
             ),
         )
+        self.order_fields(
+            [
+                "predio",
+                "sector",
+                "lote",
+                "cultivo",
+                "unidad_medida",
+                "fecha_siembra",
+                "cantidad_sembrada",
+            ]
+        )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        predio = cleaned_data.get("predio")
+        sector = cleaned_data.get("sector")
+        lote = cleaned_data.get("lote")
+
+        if sector and predio and sector.predio_id != predio.pk:
+            self.add_error("sector", "El sector no pertenece al predio seleccionado.")
+        if lote and sector and lote.sector_id != sector.pk:
+            self.add_error("lote", "El lote no pertenece al sector seleccionado.")
+
+        return cleaned_data
 
     class Media:
-        js = ("produccion/admin/unidades_por_contexto.js",)
+        js = (
+            "produccion/admin/unidades_por_contexto.js",
+            "produccion/registro_siembra.js",
+        )
+
+
+class _SectorFilterSelect(forms.Select):
+    def create_option(
+        self,
+        name,
+        value,
+        label,
+        selected,
+        index,
+        subindex=None,
+        attrs=None,
+    ):
+        option = super().create_option(
+            name,
+            value,
+            label,
+            selected,
+            index,
+            subindex=subindex,
+            attrs=attrs,
+        )
+        sector = getattr(value, "instance", None)
+        if sector is not None:
+            option["attrs"]["data-predio-id"] = str(sector.predio_id)
+        return option
+
+
+class SiembrasActivasFilterForm(forms.Form):
+    predio = forms.ModelChoiceField(
+        queryset=Predio.objects.order_by("nombre"),
+        label="Predio",
+        required=False,
+        empty_label="Todos los predios",
+    )
+    sector = forms.ModelChoiceField(
+        queryset=Sector.objects.select_related("predio").order_by(
+            "predio__nombre",
+            "nombre",
+        ),
+        label="Sector",
+        required=False,
+        empty_label="Todos los sectores",
+        widget=_SectorFilterSelect(),
+    )
+    cultivo = forms.ModelChoiceField(
+        queryset=Cultivo.objects.order_by("nombre"),
+        label="Cultivo",
+        required=False,
+        empty_label="Todos los cultivos",
+    )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        predio = cleaned_data.get("predio")
+        sector = cleaned_data.get("sector")
+        if sector and not predio:
+            self.add_error("predio", "Selecciona un predio antes de elegir un sector.")
+        if predio and sector and sector.predio_id != predio.pk:
+            self.add_error("sector", "El sector no pertenece al predio seleccionado.")
+        return cleaned_data
+
+    class Media:
+        js = ("produccion/filtro_siembras_activas.js",)
 
 
 class CosechaRegistroForm(forms.ModelForm):
     class Meta:
         model = Cosecha
-        fields = ["siembra", "unidad_medida", "fecha_cosecha", "cantidad_cosechada"]
+        fields = ["siembra", "cantidad_cosechada", "unidad_medida", "fecha_cosecha"]
         labels = {
             "siembra": "Siembra activa",
             "unidad_medida": "Unidad de medida",
@@ -146,12 +291,13 @@ class CosechaRegistroForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        siembras = Siembra.objects.filter(cosecha__isnull=True)
+        disponibles = Q(cosecha__isnull=True) & ~Q(
+            estado=Siembra.Estado.ANULADA
+        )
+        siembras = Siembra.objects.filter(disponibles)
         siembra_actual_id = self.instance.siembra_id
         if siembra_actual_id is not None:
-            siembras = Siembra.objects.filter(
-                Q(cosecha__isnull=True) | Q(pk=siembra_actual_id)
-            )
+            siembras = Siembra.objects.filter(disponibles | Q(pk=siembra_actual_id))
         siembra_field = self.fields["siembra"]
         siembra_field.queryset = siembras
         _reemplazar_widget_select(
@@ -177,7 +323,10 @@ class CosechaRegistroForm(forms.ModelForm):
         )
 
     class Media:
-        js = ("produccion/admin/unidades_por_contexto.js",)
+        js = (
+            "produccion/admin/unidades_por_contexto.js",
+            "produccion/registro_cosecha.js",
+        )
 
 
 class CosechaForm(forms.ModelForm):

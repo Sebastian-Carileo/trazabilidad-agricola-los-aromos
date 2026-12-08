@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}{{ titulo }} | Producción{% endblock %}
+{% block main_class %}{% if siembra_summary or cosecha_summary %}main-content--wide{% endif %}{% endblock %}
 
 {% block content %}
     <header class="page-heading">
@@ -13,14 +14,22 @@
         </div>
     </header>
 
-    <div class="form-layout">
+    <div class="form-layout{% if siembra_summary %} form-layout--siembra{% elif cosecha_summary %} form-layout--cosecha{% endif %}">
         <section class="form-card" aria-labelledby="page-title">
             <div class="form-card__heading">
                 <p class="eyebrow">Registro de información</p>
                 <h2 id="page-title">{{ titulo }}</h2>
                 <p class="form-card__intro">
-                    Las unidades disponibles dependen del cultivo o siembra
-                    seleccionados.
+                    {% if siembra_summary %}
+                        Selecciona el predio, el sector y el lote; revisa el resumen
+                        antes de confirmar.
+                    {% elif cosecha_summary %}
+                        Selecciona la siembra activa, ingresa la cantidad cosechada
+                        y revisa el resumen antes de confirmar.
+                    {% else %}
+                        Las unidades disponibles dependen del cultivo o siembra
+                        seleccionados.
+                    {% endif %}
                 </p>
             </div>
             {% if form.errors %}
@@ -28,33 +37,151 @@
                     No se pudo guardar. Revisa los campos indicados y vuelve a intentarlo.
                 </p>
             {% endif %}
-            <form class="data-form" method="post">
+            <form class="data-form"
+                  method="post"
+                  {% if siembra_summary %}
+                      id="siembra-registro-form"
+                      data-siembra-form
+                      data-sectores-url="{% url 'produccion:sectores_por_predio' %}"
+                      data-lotes-url="{% url 'produccion:lotes_por_sector' %}"
+                  {% elif cosecha_summary %}
+                      id="cosecha-registro-form"
+                      data-cosecha-form
+                  {% endif %}>
                 {% csrf_token %}
-                {{ form.as_p }}
+                {% if cosecha_summary %}
+                    <p>
+                        {{ form.siembra.label_tag }}
+                        {{ form.siembra }}
+                        {{ form.siembra.errors }}
+                    </p>
+                    <div class="data-form__row data-form__row--split">
+                        <p>
+                            {{ form.cantidad_cosechada.label_tag }}
+                            {{ form.cantidad_cosechada }}
+                            {{ form.cantidad_cosechada.errors }}
+                        </p>
+                        <p>
+                            {{ form.unidad_medida.label_tag }}
+                            {{ form.unidad_medida }}
+                            {{ form.unidad_medida.errors }}
+                        </p>
+                    </div>
+                    <p>
+                        {{ form.fecha_cosecha.label_tag }}
+                        {{ form.fecha_cosecha }}
+                        {{ form.fecha_cosecha.errors }}
+                    </p>
+                {% else %}
+                    {{ form.as_p }}
+                {% endif %}
+                {% if siembra_summary %}
+                    <p class="form-error-summary"
+                       data-cascade-error
+                       role="alert"
+                       hidden></p>
+                {% endif %}
                 <div class="action-list">
-                    <button class="primary-button" type="submit">{{ boton }}</button>
-                    <a class="cancel-link" href="{% url 'produccion:historial' %}">
+                    {% if not siembra_summary and not cosecha_summary %}
+                        <button class="primary-button" type="submit">{{ boton }}</button>
+                    {% endif %}
+                    <a class="cancel-link"
+                       href="{% if siembra_summary %}{% url 'produccion:nueva_siembra' %}{% else %}{% url 'produccion:historial' %}{% endif %}">
                         Cancelar
                     </a>
                 </div>
             </form>
         </section>
 
-        <aside class="form-aside" aria-label="Información de producción">
-            <p class="eyebrow">Trazabilidad agrícola</p>
-            <h2>Registro confiable</h2>
-            <p>
-                Los datos se asociarán al usuario autenticado y quedarán
-                disponibles en el historial productivo.
-            </p>
-            <p class="section-block">
-                Revisa la actividad registrada o consulta los detalles de cada
-                siembra desde el historial.
-            </p>
-            <a class="secondary-button" href="{% url 'produccion:historial' %}">
-                Ver historial
-            </a>
-        </aside>
+        {% if siembra_summary %}
+            <aside class="form-aside siembra-summary" aria-labelledby="siembra-summary-title">
+                <p class="eyebrow">Antes de guardar</p>
+                <h2 id="siembra-summary-title">Resumen de siembra</h2>
+                <dl class="siembra-summary__list">
+                    <div>
+                        <dt>Predio</dt>
+                        <dd data-summary="predio">Sin seleccionar</dd>
+                    </div>
+                    <div>
+                        <dt>Sector</dt>
+                        <dd data-summary="sector">Sin seleccionar</dd>
+                    </div>
+                    <div>
+                        <dt>Lote</dt>
+                        <dd data-summary="lote">Sin seleccionar</dd>
+                    </div>
+                    <div>
+                        <dt>Cultivo</dt>
+                        <dd data-summary="cultivo">Sin seleccionar</dd>
+                    </div>
+                    <div>
+                        <dt>Unidad y cantidad</dt>
+                        <dd>
+                            <span data-summary="cantidad">—</span>
+                            <span data-summary="unidad"></span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Fecha de siembra</dt>
+                        <dd data-summary="fecha">—</dd>
+                    </div>
+                </dl>
+                <button class="primary-button siembra-summary__submit"
+                        type="submit"
+                        form="siembra-registro-form">
+                    {{ boton }}
+                </button>
+                <p class="siembra-summary__note">
+                    La siembra quedará registrada como pendiente hasta ser aprobada por el supervisor*
+                </p>
+            </aside>
+        {% elif cosecha_summary %}
+            <aside class="form-aside cosecha-summary" aria-labelledby="cosecha-summary-title">
+                <p class="eyebrow">Antes de guardar</p>
+                <h2 id="cosecha-summary-title">Resumen de cosecha</h2>
+                <dl class="siembra-summary__list">
+                    <div>
+                        <dt>Siembra activa</dt>
+                        <dd data-summary="siembra">Sin seleccionar</dd>
+                    </div>
+                    <div>
+                        <dt>Cantidad cosechada</dt>
+                        <dd>
+                            <span data-summary="cantidad">—</span>
+                            <span data-summary="unidad"></span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Fecha de cosecha</dt>
+                        <dd data-summary="fecha">—</dd>
+                    </div>
+                </dl>
+                <button class="primary-button siembra-summary__submit"
+                        type="submit"
+                        form="cosecha-registro-form">
+                    {{ boton }}
+                </button>
+                <p class="siembra-summary__note">
+                    Al confirmar, esta siembra quedará asociada a la cosecha.
+                </p>
+            </aside>
+        {% else %}
+            <aside class="form-aside" aria-label="Información de producción">
+                <p class="eyebrow">Trazabilidad agrícola</p>
+                <h2>Registro confiable</h2>
+                <p>
+                    Los datos se asociarán al usuario autenticado y quedarán
+                    disponibles en el historial productivo.
+                </p>
+                <p class="section-block">
+                    Revisa la actividad registrada o consulta los detalles de cada
+                    siembra desde el historial.
+                </p>
+                <a class="secondary-button" href="{% url 'produccion:historial' %}">
+                    Ver historial
+                </a>
+            </aside>
+        {% endif %}
     </div>
 {% endblock %}
 

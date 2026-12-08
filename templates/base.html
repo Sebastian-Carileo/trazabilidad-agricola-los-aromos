@@ -32,7 +32,7 @@
                 {% endif %}
                 {% if perms.produccion.add_siembra %}
                     <a href="{% url 'produccion:nueva_siembra' %}"
-                       {% if request.resolver_match.url_name == "nueva_siembra" or request.resolver_match.url_name == "editar_siembra" %}aria-current="page"{% endif %}>
+                       {% if request.resolver_match.url_name == "nueva_siembra" or request.resolver_match.url_name == "siembras_activas" or request.resolver_match.url_name == "registrar_siembra" or request.resolver_match.url_name == "editar_siembra" %}aria-current="page"{% endif %}>
                         Siembras
                     </a>
                 {% endif %}

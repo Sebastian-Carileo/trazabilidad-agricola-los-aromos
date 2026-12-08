@@ -40,6 +40,8 @@ class Sector(models.Model):
 
     superficie = models.DecimalField(max_digits=12, decimal_places=2)
 
+    is_active = models.BooleanField(default=True)
+
     class Meta:
         ordering = ["nombre"]
         verbose_name = "Sector"
@@ -89,6 +91,8 @@ class Lote(models.Model):
     nombre = models.CharField(max_length=100)
 
     superficie = models.DecimalField(max_digits=12, decimal_places=2)
+
+    is_active = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["nombre"]

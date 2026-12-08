@@ -29,9 +29,9 @@ class ProduccionAuditTests(TestCase):
             rut="98765432-1",
         )
         self.usuario.groups.add(Group.objects.get(name="Supervisor"))
-        predio = crear_predio(self.usuario, "Predio Norte", 100)
-        sector = crear_sector(self.usuario, predio, "Sector A", 50)
-        self.lote = crear_lote(self.usuario, sector, "Lote 1", 25)
+        self.predio = crear_predio(self.usuario, "Predio Norte", 100)
+        self.sector = crear_sector(self.usuario, self.predio, "Sector A", 50)
+        self.lote = crear_lote(self.usuario, self.sector, "Lote 1", 25)
         self.cultivo = Cultivo.objects.get(nombre="Tomate")
         self.unidad_siembra = UnidadMedida.objects.get(nombre="Plantín (unidad)")
         self.unidad_cosecha = UnidadMedida.objects.get(nombre="Kilogramos (kg)")
@@ -39,15 +39,193 @@ class ProduccionAuditTests(TestCase):
     def test_formulario_siembra_conserva_campos_y_estilos_de_unidades(self):
         self.client.force_login(self.usuario)
 
-        response = self.client.get(reverse("produccion:nueva_siembra"))
+        response = self.client.get(reverse("produccion:registrar_siembra"))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Registro confiable")
+        self.assertContains(response, "Resumen de siembra")
+        self.assertContains(response, 'name="predio"')
+        self.assertContains(response, 'name="sector"')
         self.assertContains(response, 'name="lote"')
         self.assertContains(response, 'name="cultivo"')
         self.assertContains(response, "unidades_por_contexto.js")
+        self.assertContains(response, "produccion/registro_siembra.js")
+        self.assertContains(response, "Confirmar siembra")
         self.assertContains(response, 'type="date"')
         self.assertContains(response, "/static/predios/js/site.js")
+
+    def test_pestana_siembras_muestra_las_dos_opciones(self):
+        self.client.force_login(self.usuario)
+
+        response = self.client.get(reverse("produccion:nueva_siembra"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Ver siembras activas")
+        self.assertContains(response, "Registrar nueva siembra")
+        self.assertContains(
+            response,
+            reverse("produccion:siembras_activas"),
+        )
+        self.assertContains(
+            response,
+            reverse("produccion:registrar_siembra"),
+        )
+
+    def test_sectores_y_lotes_se_cargan_segun_la_jerarquia(self):
+        self.client.force_login(self.usuario)
+        otro_predio = crear_predio(self.usuario, "Predio Sur", 100)
+        otro_sector = crear_sector(self.usuario, otro_predio, "Sector B", 50)
+        otro_lote = crear_lote(self.usuario, otro_sector, "Lote 2", 25)
+
+        sectores = self.client.get(
+            reverse("produccion:sectores_por_predio"),
+            {"predio": self.predio.pk},
+        )
+        lotes = self.client.get(
+            reverse("produccion:lotes_por_sector"),
+            {"sector": self.sector.pk},
+        )
+
+        self.assertEqual(sectores.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in sectores.json()["results"]],
+            [self.sector.pk],
+        )
+        self.assertEqual(lotes.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in lotes.json()["results"]],
+            [self.lote.pk],
+        )
+        self.assertNotIn(otro_lote.pk, [item["id"] for item in lotes.json()["results"]])
+
+    def test_registrar_siembra_guarda_pendiente_desde_el_formulario_enriquecido(self):
+        self.client.force_login(self.usuario)
+
+        response = self.client.post(
+            reverse("produccion:registrar_siembra"),
+            {
+                "predio": self.predio.pk,
+                "sector": self.sector.pk,
+                "lote": self.lote.pk,
+                "cultivo": self.cultivo.pk,
+                "unidad_medida": self.unidad_siembra.pk,
+                "fecha_siembra": "2026-01-01",
+                "cantidad_sembrada": "10",
+            },
+        )
+
+        self.assertRedirects(response, reverse("produccion:nueva_siembra"))
+        siembra = Siembra.objects.get(lote=self.lote)
+        self.assertEqual(siembra.estado, Siembra.Estado.PENDIENTE)
+
+    def test_siembra_activa_puede_enviar_sus_datos_a_cosecha(self):
+        self.client.force_login(self.usuario)
+        siembra = registrar_siembra(
+            self.usuario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+
+        response = self.client.get(reverse("produccion:siembras_activas"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "active-sowing-card__badge--crop")
+        self.assertContains(response, "active-sowing-card__badge--user")
+        self.assertContains(
+            response,
+            f'{reverse("produccion:nueva_cosecha")}?siembra={siembra.pk}',
+        )
+
+        response = self.client.get(
+            reverse("produccion:nueva_cosecha"),
+            {"siembra": siembra.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["form"]["siembra"].value(),
+            str(siembra.pk),
+        )
+
+    def test_siembras_activas_se_filtran_por_ubicacion_o_cultivo(self):
+        self.client.force_login(self.usuario)
+        siembra = registrar_siembra(
+            self.usuario,
+            self.lote,
+            self.cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-01",
+        )
+        otro_predio = crear_predio(self.usuario, "Predio Sur", 100)
+        otro_sector = crear_sector(self.usuario, otro_predio, "Sector B", 50)
+        otro_lote = crear_lote(self.usuario, otro_sector, "Lote 2", 25)
+        otro_cultivo = Cultivo.objects.create(nombre="Cultivo de prueba para filtro")
+        UnidadPermitida.objects.get_or_create(
+            cultivo=otro_cultivo,
+            unidad_medida=self.unidad_siembra,
+            etapa=UnidadPermitida.Etapa.SIEMBRA,
+        )
+        otra_siembra = registrar_siembra(
+            self.usuario,
+            otro_lote,
+            otro_cultivo,
+            self.unidad_siembra,
+            10,
+            "2026-01-02",
+        )
+
+        por_ubicacion = self.client.get(
+            reverse("produccion:siembras_activas"),
+            {"predio": self.predio.pk, "sector": self.sector.pk},
+        )
+        por_cultivo = self.client.get(
+            reverse("produccion:siembras_activas"),
+            {"cultivo": self.cultivo.pk},
+        )
+
+        self.assertEqual(por_ubicacion.status_code, 200)
+        self.assertContains(por_ubicacion, "Filtrar por predio")
+        self.assertContains(por_ubicacion, "Filtrar por cultivo")
+        self.assertContains(por_ubicacion, "Quitar filtros")
+        self.assertContains(por_ubicacion, 'aria-hidden="true"')
+        self.assertContains(por_ubicacion, 'data-sector-filter')
+        self.assertContains(
+            por_ubicacion,
+            f'data-predio-id="{self.predio.pk}"',
+        )
+        self.assertContains(
+            por_ubicacion,
+            "produccion/filtro_siembras_activas.js",
+        )
+        self.assertEqual(
+            list(por_ubicacion.context["siembras"]),
+            [siembra],
+        )
+        self.assertTrue(por_ubicacion.context["filtros_aplicados"])
+        self.assertEqual(por_cultivo.status_code, 200)
+        self.assertEqual(list(por_cultivo.context["siembras"]), [siembra])
+        self.assertNotIn(
+            otra_siembra,
+            list(por_cultivo.context["siembras"]),
+        )
+
+    def test_filtro_de_siembras_rechaza_sector_de_otro_predio(self):
+        self.client.force_login(self.usuario)
+        otro_predio = crear_predio(self.usuario, "Predio Sur", 100)
+        otro_sector = crear_sector(self.usuario, otro_predio, "Sector B", 50)
+
+        response = self.client.get(
+            reverse("produccion:siembras_activas"),
+            {"predio": self.predio.pk, "sector": otro_sector.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["filter_form"].errors)
+        self.assertFalse(response.context["filtros_aplicados"])
+        self.assertContains(response, "no pertenece al predio seleccionado")
 
     def test_formulario_cosecha_carga_acceso_rapido_a_fecha(self):
         self.client.force_login(self.usuario)
@@ -64,6 +242,21 @@ class ProduccionAuditTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'type="date"')
+        self.assertContains(response, "Resumen de cosecha")
+        self.assertContains(response, "Confirmar cosecha")
+        self.assertContains(response, "produccion/registro_cosecha.js")
+        self.assertContains(response, 'class="data-form__row data-form__row--split"')
+        orden_campos = [
+            response.content.index(b'for="id_siembra"'),
+            response.content.index(b'for="id_cantidad_cosechada"'),
+            response.content.index(b'for="id_unidad_medida"'),
+            response.content.index(b'for="id_fecha_cosecha"'),
+        ]
+        self.assertEqual(orden_campos, sorted(orden_campos))
+        self.assertEqual(
+            list(response.context["form"].fields),
+            ["siembra", "cantidad_cosechada", "unidad_medida", "fecha_cosecha"],
+        )
         self.assertContains(response, "/static/predios/js/site.js")
 
     def test_historial_se_presenta_como_historial_productivo(self):

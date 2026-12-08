@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+
+{% block title %}Siembras | Producción{% endblock %}
+{% block main_class %}main-content--wide{% endblock %}
+
+{% block content %}
+    <header class="page-heading">
+        <div class="page-heading__copy">
+            <p class="eyebrow">Gestión de producción</p>
+            <h1>Siembras</h1>
+            <p class="page-description">
+                Consulta las siembras que siguen activas o registra una nueva.
+            </p>
+        </div>
+    </header>
+
+    <section class="siembra-options" aria-label="Opciones de siembra">
+        <a class="siembra-option-card siembra-option-card--active"
+           href="{% url 'produccion:siembras_activas' %}">
+            <span class="siembra-option-card__content">
+                <strong>Ver siembras activas</strong>
+                <span>Revisa los cultivos en producción y accede a su registro de cosecha.</span>
+            </span>
+            <span class="siembra-option-card__count">
+                {{ cantidad_siembras_activas }} activa{{ cantidad_siembras_activas|pluralize:"s" }}
+            </span>
+            <span class="secondary-button">Ver siembras</span>
+        </a>
+
+        <a class="siembra-option-card"
+           href="{% url 'produccion:registrar_siembra' %}">
+            <span class="siembra-option-card__content">
+                <strong>Registrar nueva siembra</strong>
+                <span>Selecciona predio, sector y lote; agrega el cultivo y los datos de siembra.</span>
+            </span>
+            <span class="primary-button">Nueva siembra</span>
+        </a>
+    </section>
+
+    <p class="siembra-options__history">
+        <a href="{% url 'produccion:historial' %}">Consultar historial productivo</a>
+    </p>
+{% endblock %}

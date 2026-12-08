@@ -7,7 +7,11 @@ app_name = "produccion"
 
 urlpatterns = [
     path("produccion/historial/", views.historial_productivo_view, name="historial"),
-    path("produccion/siembras/nueva/", views.registrar_siembra_view, name="nueva_siembra"),
+    path("produccion/siembras/nueva/", views.nueva_siembra_view, name="nueva_siembra"),
+    path("produccion/siembras/activas/", views.siembras_activas_view, name="siembras_activas"),
+    path("produccion/siembras/nueva/registrar/", views.registrar_siembra_view, name="registrar_siembra"),
+    path("produccion/api/sectores/", views.sectores_por_predio_view, name="sectores_por_predio"),
+    path("produccion/api/lotes/", views.lotes_por_sector_view, name="lotes_por_sector"),
     path("produccion/cosechas/nueva/", views.registrar_cosecha_view, name="nueva_cosecha"),
     path("produccion/siembras/<int:siembra_id>/editar/", views.editar_siembra_view, name="editar_siembra"),
     path("produccion/cosechas/<int:cosecha_id>/editar/", views.editar_cosecha_view, name="editar_cosecha"),
