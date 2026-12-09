@@ -17,4 +17,4 @@ USER app
 
 EXPOSE 8000
 
-CMD ["gunicorn", "losaromos.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
+CMD ["gunicorn", "losaromos.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--no-control-socket"]

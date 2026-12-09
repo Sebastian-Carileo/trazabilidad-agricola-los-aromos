@@ -30,7 +30,7 @@ services:
     command: >
       sh -c "python manage.py migrate --noinput &&
              python manage.py collectstatic --noinput &&
-             gunicorn losaromos.wsgi:application --bind 0.0.0.0:8000 --workers 3"
+             gunicorn losaromos.wsgi:application --bind 0.0.0.0:8000 --workers 3 --no-control-socket"
 
   nginx:
     image: nginx:1.27-alpine
