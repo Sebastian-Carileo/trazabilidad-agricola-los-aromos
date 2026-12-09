@@ -59,7 +59,11 @@ def crear_predio_view(request):
     form = PredioForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         try:
-            crear_predio(request.user, **form.cleaned_data)
+            crear_predio(
+                request.user,
+                form.cleaned_data["nombre"],
+                form.cleaned_data["superficie_total"],
+            )
         except ValidationError as error:
             form.add_error(None, error)
         else:
@@ -96,7 +100,12 @@ def crear_sector_view(request):
     form = SectorForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         try:
-            crear_sector(request.user, **form.cleaned_data)
+            crear_sector(
+                request.user,
+                form.cleaned_data["predio"],
+                form.cleaned_data["nombre"],
+                form.cleaned_data["superficie"],
+            )
         except ValidationError as error:
             form.add_error(None, error)
         else:
@@ -140,7 +149,12 @@ def crear_lote_view(request):
     form = LoteForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         try:
-            crear_lote(request.user, **form.cleaned_data)
+            crear_lote(
+                request.user,
+                form.cleaned_data["sector"],
+                form.cleaned_data["nombre"],
+                form.cleaned_data["superficie"],
+            )
         except ValidationError as error:
             form.add_error(None, error)
         else:

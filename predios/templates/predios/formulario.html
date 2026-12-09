@@ -45,6 +45,47 @@
         <form class="data-form" method="post">
             {% csrf_token %}
             {{ form.as_p }}
+            {% if form.area_allocation_data %}
+                <section class="surface-allocation" data-surface-allocation>
+                    <p class="surface-allocation__intro">
+                        Usa un porcentaje del espacio que aún está disponible.
+                    </p>
+                    <div class="surface-allocation__buttons"
+                         role="group"
+                         aria-label="Porcentaje de superficie disponible">
+                        <button class="secondary-button"
+                                type="button"
+                                data-area-percentage="25"
+                                aria-pressed="false"
+                                disabled>
+                            25%
+                        </button>
+                        <button class="secondary-button"
+                                type="button"
+                                data-area-percentage="50"
+                                aria-pressed="false"
+                                disabled>
+                            50%
+                        </button>
+                        <button class="secondary-button"
+                                type="button"
+                                data-area-percentage="100"
+                                aria-pressed="false"
+                                disabled>
+                            100%
+                        </button>
+                    </div>
+                    <p class="surface-allocation__available"
+                       data-surface-available
+                       role="status">
+                        Selecciona un predio o sector para ver la superficie disponible.
+                    </p>
+                    <p class="surface-allocation__preview"
+                       data-surface-preview
+                       aria-live="polite"></p>
+                </section>
+                {{ form.area_allocation_data|json_script:"surface-area-data" }}
+            {% endif %}
             <div class="action-list">
                 <button class="primary-button" type="submit">{{ boton }}</button>
                 <a class="cancel-link" href="{% url 'predios:dashboard' %}">Cancelar</a>

@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.test import TestCase
 from django.contrib.auth.models import Group
 from django.core.exceptions import PermissionDenied
@@ -202,6 +204,68 @@ class PrediosCreationViewTests(TestCase):
         self.assertContains(response, "Primero debes crear al menos un sector.")
         self.assertContains(response, reverse("predios:nuevo_sector"))
 
+    def test_formulario_sector_recomienda_porcentajes_del_espacio_disponible(self):
+        predio = Predio.objects.create(nombre="Predio Norte", superficie_total=100)
+        Sector.objects.create(predio=predio, nombre="Sector existente", superficie=30)
+
+        response = self.client.get(reverse("predios:nuevo_sector"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["form"].area_allocation_data,
+            {str(predio.pk): "70.00"},
+        )
+        self.assertContains(response, 'data-area-percentage="25"')
+        self.assertContains(response, 'data-area-percentage="50"')
+        self.assertContains(response, 'data-area-percentage="100"')
+
+    def test_formulario_lote_recomienda_porcentajes_del_espacio_disponible(self):
+        predio = Predio.objects.create(nombre="Predio Norte", superficie_total=100)
+        sector = Sector.objects.create(
+            predio=predio,
+            nombre="Sector A",
+            superficie=50,
+        )
+        Lote.objects.create(sector=sector, nombre="Lote existente", superficie=15)
+
+        response = self.client.get(reverse("predios:nuevo_lote"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["form"].area_allocation_data,
+            {str(sector.pk): "35.00"},
+        )
+        self.assertContains(response, "Usa un porcentaje del espacio que aún está disponible.")
+
+    def test_edicion_calcula_disponibilidad_excluyendo_la_superficie_actual(self):
+        predio = Predio.objects.create(nombre="Predio Norte", superficie_total=100)
+        sector = Sector.objects.create(
+            predio=predio,
+            nombre="Sector A",
+            superficie=40,
+        )
+        Sector.objects.create(
+            predio=predio,
+            nombre="Sector B",
+            superficie=20,
+        )
+        lote = Lote.objects.create(sector=sector, nombre="Lote 1", superficie=10)
+        Lote.objects.create(sector=sector, nombre="Lote 2", superficie=15)
+
+        sector_response = self.client.get(
+            reverse("predios:editar_sector", args=[sector.pk])
+        )
+        lote_response = self.client.get(reverse("predios:editar_lote", args=[lote.pk]))
+
+        self.assertEqual(
+            sector_response.context["form"].area_allocation_data[str(predio.pk)],
+            "80.00",
+        )
+        self.assertEqual(
+            lote_response.context["form"].area_allocation_data[str(sector.pk)],
+            "25.00",
+        )
+
     def test_formulario_muestra_errores_amigables_si_faltan_campos(self):
         response = self.client.post(reverse("predios:nuevo_predio"), {})
 
@@ -274,3 +338,110 @@ class PrediosCreationViewTests(TestCase):
 
         self.assertContains(response, "El lote se creó correctamente.")
         self.assertTrue(Lote.objects.filter(nombre="Lote 1", sector=sector).exists())
+
+    def test_crear_superficies_en_hectareas_las_guarda_en_metros_cuadrados(self):
+        response = self.client.post(
+            reverse("predios:nuevo_predio"),
+            {
+                "nombre": "Predio en hectáreas",
+                "superficie_total": "2",
+                "unidad_superficie": "ha",
+            },
+            follow=True,
+        )
+        self.assertContains(response, "El predio se creó correctamente.")
+        predio = Predio.objects.get(nombre="Predio en hectáreas")
+        self.assertEqual(predio.superficie_total, 20000)
+
+        response = self.client.post(
+            reverse("predios:nuevo_sector"),
+            {
+                "predio": predio.pk,
+                "nombre": "Sector en hectáreas",
+                "superficie": "0.75",
+                "unidad_superficie": "ha",
+            },
+            follow=True,
+        )
+        self.assertContains(response, "El sector se creó correctamente.")
+        sector = Sector.objects.get(nombre="Sector en hectáreas")
+        self.assertEqual(sector.superficie, 7500)
+
+        response = self.client.post(
+            reverse("predios:nuevo_lote"),
+            {
+                "sector": sector.pk,
+                "nombre": "Lote en hectáreas",
+                "superficie": "0.25",
+                "unidad_superficie": "ha",
+            },
+            follow=True,
+        )
+        self.assertContains(response, "El lote se creó correctamente.")
+        lote = Lote.objects.get(nombre="Lote en hectáreas")
+        self.assertEqual(lote.superficie, 2500)
+
+    def test_superficie_en_m2_rechaza_mas_de_dos_decimales(self):
+        response = self.client.post(
+            reverse("predios:nuevo_predio"),
+            {
+                "nombre": "Predio con precisión inválida",
+                "superficie_total": "10.001",
+                "unidad_superficie": "m2",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "En m², ingresa como máximo 2 decimales.")
+        self.assertFalse(
+            Predio.objects.filter(nombre="Predio con precisión inválida").exists()
+        )
+
+    def test_hectarea_con_seis_decimales_se_convierte_a_un_centesimo_de_m2(self):
+        response = self.client.post(
+            reverse("predios:nuevo_predio"),
+            {
+                "nombre": "Predio de precisión mínima",
+                "superficie_total": "0.000001",
+                "unidad_superficie": "ha",
+            },
+            follow=True,
+        )
+
+        self.assertContains(response, "El predio se creó correctamente.")
+        predio = Predio.objects.get(nombre="Predio de precisión mínima")
+        self.assertEqual(predio.superficie_total, Decimal("0.01"))
+
+
+class PrediosAdminSurfaceUnitTests(TestCase):
+    def setUp(self):
+        usuario = Usuario.objects.create_user(
+            username="predios-admin-surface-test",
+            password="test-password",
+            rut="32345678-K",
+        )
+        usuario.is_staff = True
+        usuario.is_superuser = True
+        usuario.save(update_fields=["is_staff", "is_superuser"])
+        self.client.force_login(usuario)
+
+    def test_admin_acepta_hectareas_y_guarda_el_equivalente_en_m2(self):
+        response = self.client.get(reverse("admin:predios_predio_add"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Hectáreas (ha)")
+        self.assertContains(response, "surface-units.js")
+
+        response = self.client.post(
+            reverse("admin:predios_predio_add"),
+            {
+                "nombre": "Predio creado desde admin",
+                "superficie_total": "0.75",
+                "unidad_superficie": "ha",
+                "_save": "Guardar",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        predio = Predio.objects.get(nombre="Predio creado desde admin")
+        self.assertEqual(predio.superficie_total, 7500)

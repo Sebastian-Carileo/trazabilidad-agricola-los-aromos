@@ -427,6 +427,44 @@ h3 {
     margin: 0;
 }
 
+.surface-allocation {
+    display: grid;
+    gap: 0.65rem;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #f7faf6;
+}
+
+.surface-allocation__intro,
+.surface-allocation__available,
+.surface-allocation__preview {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 0.86rem;
+}
+
+.surface-allocation__buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+}
+
+.surface-allocation__buttons button {
+    min-height: 36px;
+    padding: 0.45rem 0.8rem;
+}
+
+.surface-allocation__buttons button[aria-pressed="true"] {
+    border-color: var(--green-700);
+    background: #e9f2eb;
+}
+
+.surface-allocation__buttons button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
 .data-form label,
 .filter-form label {
     color: #35473b;
