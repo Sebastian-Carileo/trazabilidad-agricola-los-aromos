@@ -41,6 +41,10 @@ Centralizar la información productiva de la agrícola mediante una plataforma w
 * django-axes
 * HTTPS/TLS
 
+Las contraseñas nuevas deben tener entre 8 y 128 caracteres, al menos una
+mayúscula, un número y un símbolo. Se rechazan las secuencias ascendentes o
+descendentes de tres números consecutivos y tres letras iguales seguidas.
+
 ### Infraestructura
 
 * Docker

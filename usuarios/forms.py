@@ -1,11 +1,23 @@
 from django import forms
 from django.contrib.auth import authenticate, get_user_model
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import (
+    AdminUserCreationForm,
+    AuthenticationForm,
+    UserChangeForm,
+)
 from django.contrib.auth.models import Group
 
 from .models import Usuario
 from .rbac import ROLE_PERMISSIONS
 from .validators import normalizar_nombre, normalizar_rut, validar_nombre, validar_rut
+
+
+PASSWORD_REQUIREMENTS_HELP_TEXT = (
+    "Entre 8 y 128 caracteres, con al menos una mayúscula, un número "
+    "y un símbolo. No uses tres números consecutivos en orden ascendente "
+    "o descendente ni repitas la misma letra tres veces seguidas."
+)
+ROLE_CHOICES = tuple((nombre, nombre) for nombre in ROLE_PERMISSIONS)
 
 
 class AccesoForm(AuthenticationForm):
@@ -88,20 +100,38 @@ class UsuarioNombreRutMixin:
         return apellido
 
 
-class UsuarioAdminForm(UsuarioNombreRutMixin, forms.ModelForm):
+class UsuarioAdminAddForm(UsuarioNombreRutMixin, AdminUserCreationForm):
+    nombre_rol = forms.ChoiceField(
+        label="Rol",
+        choices=[("", "Selecciona un rol"), *ROLE_CHOICES],
+    )
+
+    class Meta:
+        model = Usuario
+        fields = ("username", "rut", "first_name", "last_name", "email")
+
+
+class UsuarioAdminForm(UsuarioNombreRutMixin, UserChangeForm):
     class Meta:
         model = Usuario
         fields = "__all__"
 
 
 class UsuarioCrearForm(UsuarioNombreRutMixin, forms.ModelForm):
+    nombre_rol = forms.ChoiceField(
+        label="Rol",
+        choices=[("", "Selecciona un rol"), *ROLE_CHOICES],
+    )
     password = forms.CharField(
         label="Contraseña",
+        max_length=128,
         widget=forms.PasswordInput,
         strip=False,
+        help_text=PASSWORD_REQUIREMENTS_HELP_TEXT,
     )
     password_confirmacion = forms.CharField(
         label="Confirmar contraseña",
+        max_length=128,
         widget=forms.PasswordInput,
         strip=False,
     )
@@ -141,11 +171,14 @@ class UsuarioActualizarForm(UsuarioNombreRutMixin, forms.ModelForm):
 class CambiarContrasenaForm(forms.Form):
     contrasena_nueva = forms.CharField(
         label="Nueva contraseña",
+        max_length=128,
         widget=forms.PasswordInput,
         strip=False,
+        help_text=PASSWORD_REQUIREMENTS_HELP_TEXT,
     )
     confirmacion = forms.CharField(
         label="Confirmar contraseña",
+        max_length=128,
         widget=forms.PasswordInput,
         strip=False,
     )
@@ -161,7 +194,7 @@ class CambiarContrasenaForm(forms.Form):
 class AsignarRolForm(forms.Form):
     nombre_rol = forms.ChoiceField(
         label="Rol",
-        choices=[(nombre, nombre) for nombre in ROLE_PERMISSIONS],
+        choices=ROLE_CHOICES,
     )
 
 

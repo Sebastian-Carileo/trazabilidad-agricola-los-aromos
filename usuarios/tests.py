@@ -1,14 +1,17 @@
 from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.forms import AdminPasswordChangeForm
 from django.contrib.auth.models import AnonymousUser, Group
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import transaction
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 
 from auditoria.models import Auditoria
 
-from .forms import ReasignarRolForm, UsuarioCrearForm
+from .forms import ReasignarRolForm, UsuarioAdminAddForm, UsuarioCrearForm
 from .models import Usuario
 from .services import (
     activar_usuario,
@@ -17,6 +20,7 @@ from .services import (
     cambiar_contrasena,
     crear_usuario,
     desactivar_usuario,
+    eliminar_usuario,
     quitar_rol,
     reasignar_rol,
 )
@@ -28,14 +32,265 @@ class UsuarioCreationCommandTests(TestCase):
             "createsuperuser",
             username="superuser-command",
             email="superuser@example.com",
-            rut="30000000-2",
+            rut="32345678-k",
             interactive=False,
             verbosity=0,
         )
 
         usuario = Usuario.objects.get(username="superuser-command")
-        self.assertEqual(usuario.rut, "30.000.000-2")
+        self.assertEqual(usuario.rut, "32.345.678-K")
         self.assertTrue(usuario.is_superuser)
+
+    def test_createsuperuser_muestra_mensaje_claro_si_el_rut_ya_existe(self):
+        Usuario.objects.create_user(
+            username="usuario-existente",
+            password="User!47Segura",
+            rut="30.000.000-2",
+        )
+
+        with self.assertRaisesMessage(
+            CommandError,
+            "El RUT utilizado ya tiene una cuenta asociada.",
+        ):
+            call_command(
+                "createsuperuser",
+                username="nuevo-superusuario",
+                email="nuevo@example.com",
+                rut="30000000-2",
+                interactive=False,
+                verbosity=0,
+            )
+
+        self.assertFalse(
+            Usuario.objects.filter(username="nuevo-superusuario").exists()
+        )
+
+    def test_admin_asigna_el_rol_seleccionado_al_crear_usuario(self):
+        actor = Usuario.objects.create_user(
+            username="admin-usuarios",
+            password="Admin!47Segura",
+            rut="10000000-8",
+            is_staff=True,
+        )
+        actor.groups.add(Group.objects.get(name="Administrador"))
+        self.client.force_login(actor)
+
+        url = reverse("admin:usuarios_usuario_add")
+        respuesta_formulario = self.client.get(url)
+        self.assertEqual(respuesta_formulario.status_code, 200)
+        self.assertContains(respuesta_formulario, 'name="nombre_rol"')
+        self.assertContains(respuesta_formulario, "Calidad")
+
+        respuesta_creacion = self.client.post(
+            url,
+            {
+                "username": "usuario-desde-admin",
+                "rut": "10000013-k",
+                "first_name": "Ana",
+                "last_name": "Rojas",
+                "email": "ana@example.com",
+                "usable_password": "true",
+                "password1": "Marea!84Sol",
+                "password2": "Marea!84Sol",
+                "nombre_rol": "Calidad",
+                "_save": "Guardar",
+            },
+        )
+
+        self.assertEqual(respuesta_creacion.status_code, 302)
+        usuario = Usuario.objects.get(username="usuario-desde-admin")
+        self.assertEqual(
+            list(usuario.groups.values_list("name", flat=True)),
+            ["Calidad"],
+        )
+
+
+class UsuarioRutDuplicateTests(TestCase):
+    def setUp(self):
+        Usuario.objects.create_user(
+            username="usuario-rut-existente",
+            password="User!47Segura",
+            rut="30.000.000-2",
+        )
+
+    def test_formulario_saas_muestra_error_claro_para_rut_existente(self):
+        form = UsuarioCrearForm(
+            data={
+                "username": "nuevo-saas",
+                "rut": "30000000-2",
+                "first_name": "Ana",
+                "last_name": "Rojas",
+                "email": "ana@example.com",
+                "password": "Marea!84Sol",
+                "password_confirmacion": "Marea!84Sol",
+                "nombre_rol": "Operario",
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertEqual(
+            form.errors.as_data()["rut"][0].code,
+            "duplicate_rut",
+        )
+        self.assertEqual(
+            form.errors["rut"][0],
+            "El RUT utilizado ya tiene una cuenta asociada.",
+        )
+
+    def test_formulario_admin_muestra_error_claro_para_rut_existente(self):
+        form = UsuarioAdminAddForm(
+            data={
+                "username": "nuevo-admin",
+                "rut": "30000000-2",
+                "first_name": "Ana",
+                "last_name": "Rojas",
+                "email": "ana@example.com",
+                "usable_password": "true",
+                "password1": "Marea!84Sol",
+                "password2": "Marea!84Sol",
+                "nombre_rol": "Operario",
+            }
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertEqual(
+            form.errors.as_data()["rut"][0].code,
+            "duplicate_rut",
+        )
+        self.assertEqual(
+            form.errors["rut"][0],
+            "El RUT utilizado ya tiene una cuenta asociada.",
+        )
+
+
+class UsuarioPasswordPolicyTests(TestCase):
+    def setUp(self):
+        self.actor = Usuario.objects.create_user(
+            username="password-policy-admin",
+            password="Admin!47Segura",
+            rut="10000000-8",
+        )
+        self.actor.groups.add(Group.objects.get(name="Administrador"))
+        self.usuario = Usuario.objects.create_user(
+            username="password-policy-user",
+            password="User!47Segura",
+            rut="20000000-5",
+        )
+
+    def test_ejemplos_de_formato_son_rechazado_y_aceptado(self):
+        with self.assertRaises(ValidationError):
+            crear_usuario(
+                self.actor,
+                username="cuenta-sin-simbolo",
+                password="juanito123",
+                rut="30000000-2",
+            )
+
+        usuario = crear_usuario(
+            self.actor,
+            username="cuenta-valida",
+            password="Juan1it@132",
+            rut="30000000-2",
+        )
+        self.assertTrue(usuario.check_password("Juan1it@132"))
+
+    def test_saas_rechaza_contrasenas_que_omiten_requisitos(self):
+        contrasenas_invalidas = (
+            "clave!47segura",
+            "Segura!Clave",
+            "Segura47Clave",
+            "A1!b",
+            "A1!" + "bcdefghijklmnopqrstuvwxyz" * 5 + "b",
+            "Clave!123a",
+            "Clave!321a",
+            "ClaaAave!4",
+        )
+
+        for indice, contrasena in enumerate(contrasenas_invalidas):
+            with self.subTest(contrasena=contrasena):
+                with self.assertRaises(ValidationError):
+                    crear_usuario(
+                        self.actor,
+                        username=f"usuario-debil-{indice}",
+                        password=contrasena,
+                        rut="30000000-2",
+                    )
+
+                with self.assertRaises(ValidationError):
+                    cambiar_contrasena(
+                        self.actor,
+                        self.usuario,
+                        contrasena,
+                    )
+
+        contrasena_maxima = "A1!" + "bcdefghijklmnopqrstuvwxyz" * 5
+        self.assertEqual(len(contrasena_maxima), 128)
+        usuario = crear_usuario(
+            self.actor,
+            username="usuario-limite-maximo",
+            password=contrasena_maxima,
+            rut="30000000-2",
+        )
+        self.assertTrue(usuario.check_password(contrasena_maxima))
+
+    def test_formularios_del_admin_aplican_la_politica_y_guardan_hash(self):
+        admin_form_data = {
+            "username": "usuario-admin",
+            "rut": "30000000-2",
+            "first_name": "Ana",
+            "last_name": "Rojas",
+            "email": "ana@example.com",
+            "usable_password": "true",
+            "nombre_rol": "Operario",
+        }
+        for contrasena in (
+            "clave!47segura",
+            "Segura!Clave",
+            "Segura47Clave",
+            "A1!b",
+            "A1!" + "bcdefghijklmnopqrstuvwxyz" * 5 + "b",
+            "Clave!123a",
+            "Clave!321a",
+            "ClaaAave!4",
+        ):
+            with self.subTest(contrasena=contrasena):
+                form = UsuarioAdminAddForm(
+                    data={
+                        **admin_form_data,
+                        "password1": contrasena,
+                        "password2": contrasena,
+                    }
+                )
+                self.assertFalse(form.is_valid())
+                self.assertIn("password2", form.errors)
+
+        contrasena_valida = "A1!" + "bcdefghijklmnopqrstuvwxyz" * 5
+        form = UsuarioAdminAddForm(
+            data={
+                **admin_form_data,
+                "password1": contrasena_valida,
+                "password2": contrasena_valida,
+            }
+        )
+        self.assertTrue(form.is_valid(), form.errors)
+        usuario = form.save()
+        self.assertTrue(usuario.check_password(contrasena_valida))
+
+    def test_formulario_de_cambio_de_contrasena_del_admin_aplica_la_politica(self):
+        usuario_admin = admin.site._registry[Usuario]
+        self.assertIsInstance(usuario_admin, UserAdmin)
+        formulario_contrasena = usuario_admin.change_password_form
+        self.assertIs(formulario_contrasena, AdminPasswordChangeForm)
+
+        form = formulario_contrasena(
+            self.usuario,
+            data={
+                "password1": "Segura!Clave",
+                "password2": "Segura!Clave",
+            },
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("password2", form.errors)
 
 
 class UsuarioAuditTests(TestCase):
@@ -95,6 +350,48 @@ class UsuarioAuditTests(TestCase):
         self.assertEqual(usuario.first_name, "Nuevo")
         self.assertNotIn(password, auditoria.valor_nuevo)
 
+    def test_formulario_saas_crea_usuario_con_el_rol_seleccionado(self):
+        self.client.force_login(self.actor)
+        url = reverse("usuarios:nuevo")
+
+        respuesta_formulario = self.client.get(url)
+        self.assertContains(respuesta_formulario, 'name="nombre_rol"')
+        self.assertContains(respuesta_formulario, "Calidad")
+
+        respuesta_creacion = self.client.post(
+            url,
+            {
+                "username": "nuevo-saas-con-rol",
+                "rut": "10000013-k",
+                "first_name": "Nuevo",
+                "last_name": "Usuario",
+                "email": "nuevo@example.com",
+                "password": "Cuenta!Nueva47",
+                "password_confirmacion": "Cuenta!Nueva47",
+                "nombre_rol": "Calidad",
+            },
+        )
+
+        self.assertRedirects(
+            respuesta_creacion,
+            reverse("usuarios:lista"),
+        )
+        usuario = Usuario.objects.get(username="nuevo-saas-con-rol")
+        self.assertEqual(
+            list(usuario.groups.values_list("name", flat=True)),
+            ["Calidad"],
+        )
+        acciones = list(
+            Auditoria.objects.filter(
+                usuario=self.actor,
+                tipo_objeto="USUARIO",
+                objeto_id=usuario.pk,
+            )
+            .order_by("pk")
+            .values_list("accion", flat=True)
+        )
+        self.assertEqual(acciones, ["CREAR", "ASIGNAR_ROL"])
+
     def test_actualizar_usuario_registra_cambios_de_perfil(self):
         actualizar_usuario(
             self.actor,
@@ -136,6 +433,70 @@ class UsuarioAuditTests(TestCase):
                 ("DESACTIVAR", "Activo", "Inactivo"),
                 ("ACTIVAR", "Inactivo", "Activo"),
             ],
+        )
+
+    def test_eliminar_usuario_sin_historial_se_audita(self):
+        usuario_id = self.usuario.pk
+
+        eliminar_usuario(self.actor, self.usuario)
+
+        self.assertFalse(Usuario.objects.filter(pk=usuario_id).exists())
+        auditoria = Auditoria.objects.get(
+            usuario=self.actor,
+            accion="ELIMINAR",
+            tipo_objeto="USUARIO",
+            objeto_id=usuario_id,
+        )
+        self.assertEqual(
+            auditoria.valor_anterior,
+            "Usuario eliminado: operario",
+        )
+
+    def test_no_elimina_usuario_con_historial_protegido(self):
+        Auditoria.objects.create(
+            usuario=self.usuario,
+            accion="LOGIN",
+            tipo_objeto="USUARIO",
+            objeto_afectado=self.usuario.username,
+        )
+
+        with self.assertRaisesMessage(
+            ValidationError,
+            "No se puede eliminar este usuario",
+        ):
+            eliminar_usuario(self.actor, self.usuario)
+
+        self.assertTrue(
+            Usuario.objects.filter(pk=self.usuario.pk).exists()
+        )
+
+    def test_no_permite_eliminar_la_cuenta_del_actor(self):
+        with self.assertRaisesMessage(
+            ValidationError,
+            "No puedes eliminar tu propia cuenta.",
+        ):
+            eliminar_usuario(self.actor, self.actor)
+
+        self.assertTrue(
+            Usuario.objects.filter(pk=self.actor.pk).exists()
+        )
+
+    def test_lista_elimina_usuario_con_post_y_muestra_confirmacion(self):
+        self.client.force_login(self.actor)
+        url = reverse("usuarios:eliminar", args=[self.usuario.pk])
+
+        respuesta_lista = self.client.get(reverse("usuarios:lista"))
+        self.assertContains(respuesta_lista, url)
+        self.assertContains(respuesta_lista, "confirm(")
+
+        respuesta_eliminacion = self.client.post(url)
+
+        self.assertRedirects(
+            respuesta_eliminacion,
+            reverse("usuarios:lista"),
+        )
+        self.assertFalse(
+            Usuario.objects.filter(pk=self.usuario.pk).exists()
         )
 
     def test_cambiar_contrasena_audita_sin_guardar_el_secreto(self):
@@ -307,6 +668,7 @@ class UsuarioAuditTests(TestCase):
                         "email": "",
                         "password": "Cuenta-segura-2026!",
                         "password_confirmacion": "Cuenta-segura-2026!",
+                        "nombre_rol": "Operario",
                     }
                 )
 
@@ -325,6 +687,7 @@ class UsuarioAuditTests(TestCase):
                 "email": "",
                 "password": "Cuenta-segura-2026!",
                 "password_confirmacion": "Cuenta-segura-2026!",
+                "nombre_rol": "Operario",
             }
         )
 
@@ -337,11 +700,12 @@ class UsuarioAuditTests(TestCase):
         request.user = AnonymousUser()
         form_class = admin.site._registry[Usuario].get_form(request)
         datos_base = {
-            "password": "no-se-guarda-en-esta-prueba",
-            "date_joined_0": "2026-12-08",
-            "date_joined_1": "12:00:00",
+            "usable_password": "true",
+            "password1": "Marea!84Sol",
+            "password2": "Marea!84Sol",
             "rut": "30.000.000-2",
             "email": "",
+            "nombre_rol": "Operario",
         }
 
         form = form_class(
@@ -464,6 +828,9 @@ class UsuarioAuditTests(TestCase):
 
         self.assertTrue(administrador.permissions.filter(codename="add_usuario").exists())
         self.assertTrue(
+            administrador.permissions.filter(codename="delete_usuario").exists()
+        )
+        self.assertTrue(
             administrador.permissions.filter(
                 codename="add_unidadpermitida"
             ).exists()
@@ -486,10 +853,57 @@ class UsuarioAuditTests(TestCase):
             administrador.permissions.filter(codename="delete_auditoria").exists()
         )
         self.assertTrue(
-            supervisor.permissions.filter(codename="change_siembra").exists()
+            supervisor.permissions.filter(codename="add_predio").exists()
+        )
+        self.assertTrue(
+            calidad.permissions.filter(codename="view_lote").exists()
+        )
+        self.assertFalse(
+            calidad.permissions.filter(
+                codename__in=(
+                    "add_predio",
+                    "change_predio",
+                    "desactivar_predio",
+                    "activar_predio",
+                )
+            ).exists()
+        )
+        self.assertFalse(
+            supervisor.permissions.filter(
+                codename__in=(
+                    "add_siembra",
+                    "view_siembra",
+                    "change_siembra",
+                    "add_cosecha",
+                    "view_cosecha",
+                    "change_cosecha",
+                    "confirmar_siembra",
+                    "view_historial_productivo",
+                )
+            ).exists()
+        )
+        calidad_permisos = set(
+            calidad.permissions.values_list("codename", flat=True)
+        )
+        self.assertTrue(
+            {
+                "add_siembra",
+                "view_siembra",
+                "change_siembra",
+                "add_cosecha",
+                "view_cosecha",
+                "change_cosecha",
+                "confirmar_siembra",
+                "view_historial_productivo",
+            }.issubset(calidad_permisos)
         )
         self.assertFalse(
             operario.permissions.filter(codename="view_auditoria").exists()
+        )
+        self.assertFalse(
+            operario.permissions.filter(
+                codename__in=("change_siembra", "change_cosecha")
+            ).exists()
         )
         self.assertTrue(
             calidad.permissions.filter(

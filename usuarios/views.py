@@ -21,6 +21,7 @@ from .services import (
     cambiar_contrasena,
     crear_usuario,
     desactivar_usuario,
+    eliminar_usuario,
     quitar_rol,
     reasignar_rol,
 )
@@ -109,6 +110,7 @@ def detalle_usuario_view(request, usuario_id):
 
 @login_required
 @permission_required("usuarios.add_usuario", raise_exception=True)
+@permission_required("usuarios.asignar_rol", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def crear_usuario_view(request):
     form = UsuarioCrearForm(request.POST or None)
@@ -122,6 +124,7 @@ def crear_usuario_view(request):
                 first_name=form.cleaned_data["first_name"],
                 last_name=form.cleaned_data["last_name"],
                 email=form.cleaned_data["email"],
+                nombre_rol=form.cleaned_data["nombre_rol"],
             )
         except ValidationError as error:
             form.add_error(None, error)
@@ -200,6 +203,20 @@ def desactivar_usuario_view(request, usuario_id):
         messages.error(request, str(error))
     else:
         messages.success(request, "El usuario fue desactivado.")
+    return redirect("usuarios:lista")
+
+
+@login_required
+@permission_required("usuarios.delete_usuario", raise_exception=True)
+@require_http_methods(["POST"])
+def eliminar_usuario_view(request, usuario_id):
+    usuario = get_object_or_404(_usuarios_de_negocio(), pk=usuario_id)
+    try:
+        eliminar_usuario(request.user, usuario)
+    except ValidationError as error:
+        messages.error(request, str(error))
+    else:
+        messages.success(request, "El usuario fue eliminado permanentemente.")
     return redirect("usuarios:lista")
 
 

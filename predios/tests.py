@@ -39,6 +39,20 @@ class PrediosAuditTests(TestCase):
 
         self.assertEqual(auditoria.objeto_afectado, predio.nombre)
 
+    def test_calidad_puede_consultar_pero_no_crear_superficies(self):
+        calidad = Usuario.objects.create_user(
+            username="calidad-superficies-test",
+            password="test-password",
+            rut="60000000-4",
+        )
+        calidad.groups.add(Group.objects.get(name="Calidad"))
+
+        self.assertTrue(calidad.has_perm("predios.view_predio"))
+        self.assertTrue(calidad.has_perm("predios.view_sector"))
+        self.assertTrue(calidad.has_perm("predios.view_lote"))
+        with self.assertRaises(PermissionDenied):
+            crear_predio(calidad, "Predio no autorizado", 100)
+
     def test_crear_sector_registra_su_id_en_auditoria(self):
         predio = crear_predio(self.usuario, "Predio Norte", 100)
 

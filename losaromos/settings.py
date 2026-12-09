@@ -90,16 +90,33 @@ DATABASES = {
 
 AUTH_PASSWORD_VALIDATORS = [
     {
+        "NAME": "usuarios.password_validators.PasswordMaximumLengthValidator",
+        "OPTIONS": {"max_length": 128},
+    },
+    {
         "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
     },
     {
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 8},
     },
     {
         "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
     },
     {
         "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+    },
+    {
+        "NAME": "usuarios.password_validators.PasswordContainsNumberValidator",
+    },
+    {
+        "NAME": "usuarios.password_validators.PasswordContainsSymbolValidator",
+    },
+    {
+        "NAME": "usuarios.password_validators.PasswordSequenceValidator",
+    },
+    {
+        "NAME": "usuarios.password_validators.PasswordContainsUppercaseValidator",
     },
 ]
 

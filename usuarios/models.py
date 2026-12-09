@@ -10,6 +10,9 @@ from .validators import (
 )
 
 
+RUT_DUPLICATE_MESSAGE = "El RUT utilizado ya tiene una cuenta asociada."
+
+
 class Usuario(AbstractUser):
 
     rut = models.CharField("RUT", max_length=12, unique=True)
@@ -37,6 +40,14 @@ class Usuario(AbstractUser):
             try:
                 self.rut = normalizar_rut(self.rut)
                 validar_rut(self.rut)
+                usuarios_con_rut = type(self)._default_manager.filter(rut=self.rut)
+                if self.pk:
+                    usuarios_con_rut = usuarios_con_rut.exclude(pk=self.pk)
+                if usuarios_con_rut.exists():
+                    errors["rut"] = ValidationError(
+                        RUT_DUPLICATE_MESSAGE,
+                        code="duplicate_rut",
+                    )
             except ValidationError as error:
                 errors["rut"] = error
 
@@ -54,6 +65,14 @@ class Usuario(AbstractUser):
     def save(self, *args, **kwargs):
         rut_normalizado = normalizar_rut(self.rut)
         validar_rut(rut_normalizado)
+        usuarios_con_rut = type(self)._default_manager.db_manager(
+            kwargs.get("using") or self._state.db
+        ).filter(rut=rut_normalizado)
+        if not self._state.adding:
+            usuarios_con_rut = usuarios_con_rut.exclude(pk=self.pk)
+        if usuarios_con_rut.exists():
+            raise ValidationError({"rut": RUT_DUPLICATE_MESSAGE})
+
         if rut_normalizado != self.rut:
             self.rut = rut_normalizado
             update_fields = kwargs.get("update_fields")

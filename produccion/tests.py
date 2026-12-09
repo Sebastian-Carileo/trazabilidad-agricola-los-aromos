@@ -29,10 +29,16 @@ class ProduccionAuditTests(TestCase):
             password="test-password",
             rut="98765432-5",
         )
-        self.usuario.groups.add(Group.objects.get(name="Supervisor"))
-        self.predio = crear_predio(self.usuario, "Predio Norte", 100)
-        self.sector = crear_sector(self.usuario, self.predio, "Sector A", 50)
-        self.lote = crear_lote(self.usuario, self.sector, "Lote 1", 25)
+        self.usuario.groups.add(Group.objects.get(name="Calidad"))
+        self.supervisor = Usuario.objects.create_user(
+            username="supervisor-produccion-test",
+            password="test-password",
+            rut="12345678-5",
+        )
+        self.supervisor.groups.add(Group.objects.get(name="Supervisor"))
+        self.predio = crear_predio(self.supervisor, "Predio Norte", 100)
+        self.sector = crear_sector(self.supervisor, self.predio, "Sector A", 50)
+        self.lote = crear_lote(self.supervisor, self.sector, "Lote 1", 25)
         self.cultivo = Cultivo.objects.get(nombre="Tomate")
         self.unidad_siembra = UnidadMedida.objects.get(nombre="Plantín (unidad)")
         self.unidad_cosecha = UnidadMedida.objects.get(nombre="Kilogramos (kg)")
@@ -82,9 +88,9 @@ class ProduccionAuditTests(TestCase):
 
     def test_sectores_y_lotes_se_cargan_segun_la_jerarquia(self):
         self.client.force_login(self.usuario)
-        otro_predio = crear_predio(self.usuario, "Predio Sur", 100)
-        otro_sector = crear_sector(self.usuario, otro_predio, "Sector B", 50)
-        otro_lote = crear_lote(self.usuario, otro_sector, "Lote 2", 25)
+        otro_predio = crear_predio(self.supervisor, "Predio Sur", 100)
+        otro_sector = crear_sector(self.supervisor, otro_predio, "Sector B", 50)
+        otro_lote = crear_lote(self.supervisor, otro_sector, "Lote 2", 25)
 
         sectores = self.client.get(
             reverse("produccion:sectores_por_predio"),
@@ -128,7 +134,7 @@ class ProduccionAuditTests(TestCase):
         siembra = Siembra.objects.get(lote=self.lote)
         self.assertEqual(siembra.estado, Siembra.Estado.PENDIENTE)
 
-    def test_supervisor_puede_confirmar_siembra(self):
+    def test_supervisor_no_puede_confirmar_siembra(self):
         operario = self.crear_operario("operario-confirma-supervisor")
         siembra = registrar_siembra(
             operario,
@@ -139,25 +145,16 @@ class ProduccionAuditTests(TestCase):
             "2026-01-01",
         )
 
-        self.client.force_login(self.usuario)
+        self.client.force_login(self.supervisor)
         response = self.client.post(
             reverse("produccion:confirmar_siembra", args=[siembra.pk]),
             {"next": reverse("produccion:siembras_activas")},
         )
 
         siembra.refresh_from_db()
-        self.assertRedirects(response, reverse("produccion:siembras_activas"))
-        self.assertEqual(siembra.estado, Siembra.Estado.CONFIRMADA)
-        self.assertEqual(siembra.confirmada_por, self.usuario)
-        self.assertIsNotNone(siembra.confirmada_en)
-        self.assertTrue(
-            Auditoria.objects.filter(
-                usuario=self.usuario,
-                accion="CONFIRMAR",
-                tipo_objeto="SIEMBRA",
-                objeto_id=siembra.pk,
-            ).exists()
-        )
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(siembra.estado, Siembra.Estado.PENDIENTE)
+        self.assertIsNone(siembra.confirmada_por)
 
     def test_calidad_puede_confirmar_siembra(self):
         operario = self.crear_operario("operario-confirma-calidad")
@@ -335,7 +332,7 @@ class ProduccionAuditTests(TestCase):
         )
         self.assertEqual(cosecha.siembra, siembra)
 
-    def test_supervisor_debe_confirmar_su_siembra_antes_de_cosechar(self):
+    def test_calidad_debe_confirmar_su_siembra_antes_de_cosechar_en_el_historial(self):
         self.client.force_login(self.usuario)
         siembra = registrar_siembra(
             self.usuario,
@@ -403,9 +400,9 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
-        otro_predio = crear_predio(self.usuario, "Predio Sur", 100)
-        otro_sector = crear_sector(self.usuario, otro_predio, "Sector B", 50)
-        otro_lote = crear_lote(self.usuario, otro_sector, "Lote 2", 25)
+        otro_predio = crear_predio(self.supervisor, "Predio Sur", 100)
+        otro_sector = crear_sector(self.supervisor, otro_predio, "Sector B", 50)
+        otro_lote = crear_lote(self.supervisor, otro_sector, "Lote 2", 25)
         otro_cultivo = Cultivo.objects.create(nombre="Cultivo de prueba para filtro")
         UnidadPermitida.objects.get_or_create(
             cultivo=otro_cultivo,
@@ -458,8 +455,8 @@ class ProduccionAuditTests(TestCase):
 
     def test_filtro_de_siembras_rechaza_sector_de_otro_predio(self):
         self.client.force_login(self.usuario)
-        otro_predio = crear_predio(self.usuario, "Predio Sur", 100)
-        otro_sector = crear_sector(self.usuario, otro_predio, "Sector B", 50)
+        otro_predio = crear_predio(self.supervisor, "Predio Sur", 100)
+        otro_sector = crear_sector(self.supervisor, otro_predio, "Sector B", 50)
 
         response = self.client.get(
             reverse("produccion:siembras_activas"),
@@ -601,9 +598,9 @@ class ProduccionAuditTests(TestCase):
         nombre_lote = "L" * 100
         nombre_cultivo = "C" * 100
 
-        predio = crear_predio(self.usuario, nombre_predio, 100)
-        sector = crear_sector(self.usuario, predio, nombre_sector, 50)
-        lote = crear_lote(self.usuario, sector, nombre_lote, 25)
+        predio = crear_predio(self.supervisor, nombre_predio, 100)
+        sector = crear_sector(self.supervisor, predio, nombre_sector, 50)
+        lote = crear_lote(self.supervisor, sector, nombre_lote, 25)
         cultivo = Cultivo.objects.create(nombre=nombre_cultivo)
         UnidadPermitida.objects.create(
             cultivo=cultivo,

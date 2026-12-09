@@ -2,6 +2,7 @@ from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models.deletion import ProtectedError
 
 from .permissions import require_permission
 from .rbac import ROLE_PERMISSIONS
@@ -10,6 +11,7 @@ from auditoria.constants import (
     ACCION_ACTIVAR,
     ACCION_CREAR,
     ACCION_DESACTIVAR,
+    ACCION_ELIMINAR,
     ACCION_EDITAR,
     ACCION_QUITAR_ROL,
     OBJETO_USUARIO,
@@ -32,6 +34,7 @@ def crear_usuario(
     first_name="",
     last_name="",
     email="",
+    nombre_rol=None,
 ):
     require_permission(actor, "usuarios.add_usuario")
 
@@ -44,23 +47,27 @@ def crear_usuario(
     )
     usuario.full_clean(exclude=["password"])
     validate_password(password, usuario)
-    usuario = Usuario.objects.create_user(
-        username=username,
-        password=password,
-        rut=usuario.rut,
-        first_name=usuario.first_name,
-        last_name=usuario.last_name,
-        email=email,
-    )
+    with transaction.atomic():
+        usuario = Usuario.objects.create_user(
+            username=username,
+            password=password,
+            rut=usuario.rut,
+            first_name=usuario.first_name,
+            last_name=usuario.last_name,
+            email=email,
+        )
 
-    registrar_auditoria(
-        usuario=actor,
-        accion=ACCION_CREAR,
-        tipo_objeto=OBJETO_USUARIO,
-        objeto_afectado=_etiqueta_usuario(usuario),
-        objeto_id=usuario.pk,
-        valor_nuevo=f"Usuario creado: {_etiqueta_usuario(usuario)}",
-    )
+        registrar_auditoria(
+            usuario=actor,
+            accion=ACCION_CREAR,
+            tipo_objeto=OBJETO_USUARIO,
+            objeto_afectado=_etiqueta_usuario(usuario),
+            objeto_id=usuario.pk,
+            valor_nuevo=f"Usuario creado: {_etiqueta_usuario(usuario)}",
+        )
+
+        if nombre_rol is not None:
+            asignar_rol(actor, usuario, nombre_rol)
 
     return usuario
 
@@ -148,6 +155,35 @@ def desactivar_usuario(actor, usuario):
         valor_anterior="Activo",
         valor_nuevo="Inactivo",
     )
+
+    return usuario
+
+
+def eliminar_usuario(actor, usuario):
+    require_permission(actor, "usuarios.delete_usuario")
+
+    if actor.pk == usuario.pk:
+        raise ValidationError("No puedes eliminar tu propia cuenta.")
+
+    usuario_id = usuario.pk
+    etiqueta_usuario = _etiqueta_usuario(usuario)
+    with transaction.atomic():
+        try:
+            usuario.delete()
+        except ProtectedError as error:
+            raise ValidationError(
+                "No se puede eliminar este usuario porque tiene registros "
+                "de auditoría o de producción. Puedes desactivarlo en su lugar."
+            ) from error
+
+        registrar_auditoria(
+            usuario=actor,
+            accion=ACCION_ELIMINAR,
+            tipo_objeto=OBJETO_USUARIO,
+            objeto_afectado=etiqueta_usuario,
+            objeto_id=usuario_id,
+            valor_anterior=f"Usuario eliminado: {etiqueta_usuario}",
+        )
 
     return usuario
 

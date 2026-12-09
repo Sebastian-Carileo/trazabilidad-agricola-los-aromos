@@ -22,22 +22,27 @@ Los controles de los servicios Django y la asignación de permisos a grupos se i
 | Recurso / operación | Administrador | Supervisor | Operario | Encargado de Calidad |
 |---|---|---|---|---|
 | Usuarios: crear, consultar y editar | C, V, E | V | — | — |
+| Usuarios: eliminar físicamente solo sin historial protegido | Sí* | — | — | — |
 | Usuarios: desactivar / reactivar | Sí | — | — | — |
 | Roles: asignar / quitar | Sí | — | — | — |
-| Predios, sectores y lotes: crear, consultar y editar | C, V, E | C, V, E | V | V |
+| Predios, sectores y lotes: crear, consultar y editar | C, V, E | C, V, E | V | V (solo referencia) |
 | Predios, sectores y lotes: desactivar / reactivar | Sí | Sí | — | — |
 | Sector o lote: eliminar físicamente sin historial productivo | Sí* | — | — | — |
-| Siembras y cosechas: crear y consultar | C, V | C, V | C, V | V |
-| Siembras y cosechas: editar | Sí | Sí | — | — |
+| Siembras y cosechas: crear y consultar | C, V | — | C, V | C, V |
+| Siembras y cosechas: editar | Sí | — | — | Sí |
 | Siembras y cosechas: desactivar o eliminar | — | — | — | — |
 | Cultivos y unidades de medida: crear, consultar y editar | C, V, E | V | V | V |
 | Cultivos y unidades de medida: eliminar | — | — | — | — |
-| Historial productivo: consultar | V | V | V | V |
+| Historial productivo: consultar | V | — | V | V |
 | Auditoría completa: consultar | V | V | — | V |
 | Auditoría: crear, editar o eliminar manualmente | —** | —** | —** | —** |
 | Reportes PDF (fuera del MVP) | V*** | V*** | V*** | V y exportar*** |
 
 \* RN-26 permite eliminar físicamente sectores y lotes solo si no tienen historial productivo. Se acuerda reservarlo al Administrador. Si existe historial, corresponde desactivar y conservar el registro. No se eliminarán físicamente predios desde la aplicación.
+
+La eliminación física de usuarios también queda reservada al Administrador y solo se permite cuando no existan referencias protegidas de auditoría o producción. Si existen, se debe desactivar la cuenta para conservar la trazabilidad.
+
+Calidad conserva solo lectura de predios, sectores y lotes para seleccionar ubicaciones al registrar siembras y cosechas; su administración corresponde a Supervisor.
 
 \** Las entradas de auditoría se generan automáticamente al ejecutar acciones auditables. Ningún usuario puede modificarlas ni eliminarlas (RN-27). La creación técnica de una entrada no debe exponerse como permiso manual del usuario.
 
@@ -57,12 +62,12 @@ Django crea permisos estándar `add`, `view`, `change` y `delete` por modelo. La
 
 | Modelo | `add` | `view` | `change` | `delete` |
 |---|---|---|---|---|
-| `usuarios.Usuario` | Administrador | Administrador, Supervisor | Administrador | Ningún rol |
-| `predios.Predio` | Administrador, Supervisor | Todos | Administrador, Supervisor | Ningún rol |
-| `predios.Sector` | Administrador, Supervisor | Todos | Administrador, Supervisor | Administrador, condicionado a RN-26 |
-| `predios.Lote` | Administrador, Supervisor | Todos | Administrador, Supervisor | Administrador, condicionado a RN-26 |
-| `produccion.Siembra` | Administrador, Supervisor, Operario | Todos | Administrador, Supervisor | Ningún rol |
-| `produccion.Cosecha` | Administrador, Supervisor, Operario | Todos | Administrador, Supervisor | Ningún rol |
+| `usuarios.Usuario` | Administrador | Administrador, Supervisor | Administrador | Administrador, solo sin historial protegido |
+| `predios.Predio` | Administrador, Supervisor | Administrador, Supervisor, Operario, Calidad | Administrador, Supervisor | Ningún rol |
+| `predios.Sector` | Administrador, Supervisor | Administrador, Supervisor, Operario, Calidad | Administrador, Supervisor | Administrador, condicionado a RN-26 |
+| `predios.Lote` | Administrador, Supervisor | Administrador, Supervisor, Operario, Calidad | Administrador, Supervisor | Administrador, condicionado a RN-26 |
+| `produccion.Siembra` | Administrador, Operario, Calidad | Administrador, Operario, Calidad | Administrador, Calidad | Ningún rol |
+| `produccion.Cosecha` | Administrador, Operario, Calidad | Administrador, Operario, Calidad | Administrador, Calidad | Ningún rol |
 | `produccion.Cultivo` | Administrador | Todos | Administrador | Ningún rol |
 | `produccion.UnidadMedida` | Administrador | Todos | Administrador | Ningún rol |
 | `auditoria.Auditoria` | Ningún rol directamente | Administrador, Supervisor, Calidad | Ningún rol | Ningún rol |

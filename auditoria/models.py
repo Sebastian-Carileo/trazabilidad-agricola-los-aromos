@@ -6,6 +6,7 @@ TIPOS_ACCION = [
     ("CREAR", "Crear"),
     ("EDITAR", "Editar"),
     ("DESACTIVAR", "Desactivar"),
+    ("ELIMINAR", "Eliminar"),
     ("ACTIVAR", "Activar"),
     ("LOGIN", "Inicio de sesión"),
     ("LOGOUT", "Cierre de sesión"),

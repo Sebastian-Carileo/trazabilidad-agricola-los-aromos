@@ -123,6 +123,16 @@
                                             </button>
                                         </form>
                                     {% endif %}
+                                    {% if perms.usuarios.delete_usuario %}
+                                        <form class="inline-form" method="post"
+                                              action="{% url 'usuarios:eliminar' usuario.pk %}"
+                                              onsubmit="return confirm('¿Eliminar permanentemente esta cuenta? Solo se eliminará si no tiene historial de auditoría o producción.');">
+                                            {% csrf_token %}
+                                            <button class="danger-button" type="submit">
+                                                Eliminar
+                                            </button>
+                                        </form>
+                                    {% endif %}
                                     {% if perms.usuarios.asignar_rol %}
                                         {% if usuario.rol_negocio %}
                                             <a class="secondary-button"
