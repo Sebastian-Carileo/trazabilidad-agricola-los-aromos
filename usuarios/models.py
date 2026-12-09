@@ -13,6 +13,7 @@ from .validators import (
 class Usuario(AbstractUser):
 
     rut = models.CharField("RUT", max_length=12, unique=True)
+    REQUIRED_FIELDS = ["email", "rut"]
 
     class Meta:
         verbose_name = "Usuario"

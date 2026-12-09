@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.models import AnonymousUser, Group
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.management import call_command
 from django.db import transaction
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
@@ -19,6 +20,22 @@ from .services import (
     quitar_rol,
     reasignar_rol,
 )
+
+
+class UsuarioCreationCommandTests(TestCase):
+    def test_createsuperuser_incluye_rut_entre_los_campos_requeridos(self):
+        call_command(
+            "createsuperuser",
+            username="superuser-command",
+            email="superuser@example.com",
+            rut="30000000-2",
+            interactive=False,
+            verbosity=0,
+        )
+
+        usuario = Usuario.objects.get(username="superuser-command")
+        self.assertEqual(usuario.rut, "30.000.000-2")
+        self.assertTrue(usuario.is_superuser)
 
 
 class UsuarioAuditTests(TestCase):
