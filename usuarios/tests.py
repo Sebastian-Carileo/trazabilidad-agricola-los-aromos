@@ -969,3 +969,13 @@ class AccesoTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response["Location"], "/login/?next=/")
+
+    def test_propiedades_de_rol_usan_una_sola_consulta(self):
+        self.usuario.groups.add(Group.objects.get(name="Supervisor"))
+        usuario = Usuario.objects.get(pk=self.usuario.pk)
+
+        with self.assertNumQueries(1):
+            self.assertTrue(usuario.es_supervisor)
+            self.assertFalse(usuario.es_administrador)
+            self.assertFalse(usuario.es_operario)
+            self.assertFalse(usuario.es_calidad)

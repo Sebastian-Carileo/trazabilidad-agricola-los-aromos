@@ -390,6 +390,14 @@ class ProduccionAuditTests(TestCase):
         self.assertEqual(response["Content-Type"], "text/csv")
         self.assertIn("productividad.csv", response["Content-Disposition"])
 
+    def test_exportacion_csv_neutraliza_formulas_en_textos(self):
+        from .views import _celda_csv_segura
+
+        for peligroso in ("=SUMA(A1)", "+1", "-1", "@cmd", "\tx", "\rx"):
+            self.assertEqual(_celda_csv_segura(peligroso), f"'{peligroso}")
+        self.assertEqual(_celda_csv_segura("Tomate"), "Tomate")
+        self.assertEqual(_celda_csv_segura(10), 10)
+
     def test_siembras_activas_se_filtran_por_ubicacion_o_cultivo(self):
         self.client.force_login(self.usuario)
         siembra = registrar_siembra(

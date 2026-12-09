@@ -37,6 +37,13 @@ def _siembras_activas():
     )
 
 
+def _celda_csv_segura(valor):
+    """Neutraliza fórmulas de hoja de cálculo anteponiendo una comilla simple."""
+    if isinstance(valor, str) and valor.startswith(("=", "+", "-", "@", "\t", "\r")):
+        return f"'{valor}"
+    return valor
+
+
 @login_required
 @permission_required("produccion.view_historial_productivo", raise_exception=True)
 def historial_productivo_view(request):
@@ -444,10 +451,10 @@ def exportar_productividad_view(request):
         writer.writerow([
             siembra.fecha_siembra,
             "Siembra",
-            siembra.cultivo.nombre,
-            siembra.lote.nombre,
+            _celda_csv_segura(siembra.cultivo.nombre),
+            _celda_csv_segura(siembra.lote.nombre),
             siembra.cantidad_sembrada,
-            siembra.unidad_medida.nombre,
+            _celda_csv_segura(siembra.unidad_medida.nombre),
         ])
     for cosecha in Cosecha.objects.select_related(
         "siembra__cultivo", "siembra__lote", "unidad_medida"
@@ -455,9 +462,9 @@ def exportar_productividad_view(request):
         writer.writerow([
             cosecha.fecha_cosecha,
             "Cosecha",
-            cosecha.siembra.cultivo.nombre,
-            cosecha.siembra.lote.nombre,
+            _celda_csv_segura(cosecha.siembra.cultivo.nombre),
+            _celda_csv_segura(cosecha.siembra.lote.nombre),
             cosecha.cantidad_cosechada,
-            cosecha.unidad_medida.nombre,
+            _celda_csv_segura(cosecha.unidad_medida.nombre),
         ])
     return response

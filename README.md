@@ -51,15 +51,16 @@ descendentes de tres números consecutivos y tres letras iguales seguidas.
 * Docker Compose
 * NGINX
 * Gunicorn
-* Azure for Students
-* DuckDNS
+* Servidor del curso (INACAP) con dominio y certificado TLS provistos
 
 ## Roles del Sistema
 
 * Administrador
 * Supervisor
 * Operario
-* Encargado de Calidad
+* Encargado de Calidad (grupo `Calidad` en Django)
+
+Los permisos de cada rol están en [docs/matriz-permisos-rbac.md](docs/matriz-permisos-rbac.md).
 
 ## Equipo
 
@@ -69,22 +70,54 @@ descendentes de tres números consecutivos y tres letras iguales seguidas.
 
 ## Estado Actual
 
-Fase 1 completada:
+Módulos implementados:
 
-* Repositorio Git configurado.
-* Entorno virtual configurado.
-* Proyecto Django inicializado.
-* Control de versiones operativo.
+* `usuarios`: usuarios, roles exclusivos (RBAC), validadores de contraseña y RUT, login por usuario o correo.
+* `predios`: predios, sectores y lotes.
+* `produccion`: cultivos, unidades de medida permitidas, siembras, cosechas, historial productivo y exportación CSV.
+* `auditoria`: registro inmutable de acciones, incluidos inicios de sesión exitosos y fallidos.
+* Protección contra fuerza bruta con django-axes: 3 intentos fallidos bloquean usuario+IP por 15 minutos.
+
+## Configuración
+
+La configuración sensible se lee de variables de entorno (o de un archivo `.env` local, que no se versiona).
+Copia `.env.example` a `.env` y completa los valores:
+
+| Variable | Descripción |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Obligatoria con `DJANGO_DEBUG=False`. |
+| `DJANGO_DEBUG` | `True` solo en desarrollo (por defecto `False`). |
+| `DJANGO_ALLOWED_HOSTS` | Hosts separados por coma. |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | Orígenes HTTPS separados por coma. |
+| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Obligatorias. `DB_HOST` y `DB_PORT` por defecto `127.0.0.1:3306`. |
+
+Genera una clave secreta con `python -c "import secrets; print(secrets.token_urlsafe(60))"`.
 
 ## Instalación
 
 ```bash
 pip install -r requirements.txt
-```
-
-```bash
+python manage.py migrate
 python manage.py runserver
 ```
+
+## Despliegue con Docker
+
+El TLS lo termina el proxy frontal del servidor; NGINX recibe HTTP en el puerto 80 y reenvía a Gunicorn.
+
+```bash
+cp .env.example .env   # completar claves; DB_HOST se fija a "db" en docker-compose.yml
+docker compose up -d --build
+docker compose exec web python manage.py createsuperuser
+```
+
+Al iniciar, el contenedor `web` ejecuta `migrate` y `collectstatic`. Respalda la base con `mariadb-dump`
+y no uses `docker compose down -v`, porque elimina el volumen de la base de datos.
+
+## Notas de desarrollo
+
+* `produccion` tiene dos migraciones `0004_*` unidas por `0009_merge_*`; al mezclar ramas, revisa que no aparezcan nuevas ramas de migraciones (`makemigrations --check`).
+* Los intentos de acceso con usuarios inexistentes no se guardan en la auditoría (requiere un usuario); quedan en los registros de axes.
 
 ## Licencia
 

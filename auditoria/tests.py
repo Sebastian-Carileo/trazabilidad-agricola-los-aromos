@@ -1,6 +1,7 @@
 from django.contrib.admin.sites import AdminSite
 from django.test import RequestFactory
 from django.test import TestCase
+from django.urls import reverse
 
 from usuarios.models import Usuario
 
@@ -17,12 +18,7 @@ class AutenticacionAuditTests(TestCase):
         )
 
     def test_login_y_logout_exitosos_se_registran(self):
-        self.assertTrue(
-            self.client.login(
-                username="usuario-login",
-                password="Login-seguro-2026!",
-            )
-        )
+        self.client.force_login(self.usuario)
 
         self.client.logout()
 
@@ -37,6 +33,37 @@ class AutenticacionAuditTests(TestCase):
         )
 
         self.assertEqual(acciones, ["LOGIN", "LOGOUT"])
+
+    def test_login_fallido_de_usuario_existente_se_audita_sin_contrasena(self):
+        self.client.post(
+            reverse("login"),
+            {"username": "usuario-login", "password": "Contrasena-equivocada-1!"},
+        )
+
+        evento = Auditoria.objects.get(usuario=self.usuario, accion="LOGIN_FALLIDO")
+        self.assertEqual(evento.objeto_id, self.usuario.pk)
+        self.assertNotIn("Contrasena-equivocada-1!", evento.valor_nuevo)
+
+    def test_login_fallido_de_usuario_inexistente_no_crea_auditoria(self):
+        self.client.post(
+            reverse("login"),
+            {"username": "no-existe", "password": "Contrasena-equivocada-1!"},
+        )
+
+        self.assertFalse(Auditoria.objects.exists())
+
+    def test_axes_bloquea_tras_tres_intentos_fallidos(self):
+        datos = {"username": "usuario-login", "password": "Contrasena-equivocada-1!"}
+        for _ in range(3):
+            self.client.post(reverse("login"), datos)
+
+        correcto = self.client.post(
+            reverse("login"),
+            {"username": "usuario-login", "password": "Login-seguro-2026!"},
+        )
+
+        self.assertEqual(correcto.status_code, 429)
+        self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_logout_anonimo_no_crea_auditoria(self):
         self.client.logout()

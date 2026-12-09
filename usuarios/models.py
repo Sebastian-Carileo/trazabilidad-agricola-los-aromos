@@ -1,7 +1,7 @@
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
-
+from django.utils.functional import cached_property
 from .validators import (
     normalizar_nombre,
     normalizar_rut,
@@ -81,18 +81,23 @@ class Usuario(AbstractUser):
 
         super().save(*args, **kwargs)
 
+    @cached_property
+    def _nombres_grupos(self):
+        # Una consulta por instancia; en una petición el usuario no cambia de grupos.
+        return frozenset(self.groups.values_list("name", flat=True))
+
     @property
     def es_administrador(self):
-        return self.groups.filter(name="Administrador").exists()
+        return "Administrador" in self._nombres_grupos
 
     @property
     def es_supervisor(self):
-        return self.groups.filter(name="Supervisor").exists()
+        return "Supervisor" in self._nombres_grupos
 
     @property
     def es_operario(self):
-        return self.groups.filter(name="Operario").exists()
+        return "Operario" in self._nombres_grupos
 
     @property
     def es_calidad(self):
-        return self.groups.filter(name="Calidad").exists()
+        return "Calidad" in self._nombres_grupos

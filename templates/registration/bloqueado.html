@@ -1,0 +1,27 @@
+{% load static %}
+<!doctype html>
+<html lang="es-cl">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Acceso bloqueado | Agrícola Los Aromos</title>
+    <link rel="stylesheet" href="{% static 'usuarios/css/login.css' %}">
+</head>
+<body class="login-page">
+    <main class="login-shell">
+        <section class="login-panel" aria-labelledby="bloqueo-title">
+            <div class="login-box">
+                <h2 id="bloqueo-title">Acceso bloqueado</h2>
+                <div class="login-alert" role="alert">
+                    <span class="login-alert__icon" aria-hidden="true">!</span>
+                    <div>
+                        Se superó el máximo de intentos fallidos. Espera 15 minutos
+                        antes de volver a intentarlo o contacta a un administrador.
+                    </div>
+                </div>
+                <a class="btn-login" href="{% url 'login' %}">Volver al inicio de sesión</a>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

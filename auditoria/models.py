@@ -10,6 +10,7 @@ TIPOS_ACCION = [
     ("ACTIVAR", "Activar"),
     ("LOGIN", "Inicio de sesión"),
     ("LOGOUT", "Cierre de sesión"),
+    ("LOGIN_FALLIDO", "Inicio de sesión fallido"),
     ("ASIGNAR_ROL", "Asignar rol"),
     ("QUITAR_ROL", "Quitar rol"),
     ("CONFIRMAR", "Confirmar"),
