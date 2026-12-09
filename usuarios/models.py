@@ -50,6 +50,17 @@ class Usuario(AbstractUser):
         if errors:
             raise ValidationError(errors)
 
+    def save(self, *args, **kwargs):
+        rut_normalizado = normalizar_rut(self.rut)
+        validar_rut(rut_normalizado)
+        if rut_normalizado != self.rut:
+            self.rut = rut_normalizado
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None and "rut" not in update_fields:
+                kwargs["update_fields"] = (*update_fields, "rut")
+
+        super().save(*args, **kwargs)
+
     @property
     def es_administrador(self):
         return self.groups.filter(name="Administrador").exists()

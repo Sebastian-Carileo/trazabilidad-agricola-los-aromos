@@ -186,7 +186,7 @@ class ProduccionAuditTests(TestCase):
         self.assertEqual(siembra.estado, Siembra.Estado.CONFIRMADA)
         self.assertEqual(siembra.confirmada_por, calidad)
 
-    def test_calidad_puede_sembrar_y_cosechar_sin_confirmacion_externa(self):
+    def test_calidad_debe_confirmar_su_siembra_antes_de_cosechar(self):
         calidad = Usuario.objects.create_user(
             username="calidad-produccion",
             password="test-password",
@@ -202,6 +202,9 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
+        self.assertEqual(siembra.estado, Siembra.Estado.PENDIENTE)
+
+        confirmar_siembra(calidad, siembra)
         cosecha = registrar_cosecha(
             calidad,
             siembra,
@@ -232,6 +235,11 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
+        self.assertEqual(
+            siembra_administrador.estado,
+            Siembra.Estado.PENDIENTE,
+        )
+        confirmar_siembra(administrador, siembra_administrador)
         cosecha_administrador = registrar_cosecha(
             administrador,
             siembra_administrador,
@@ -327,7 +335,7 @@ class ProduccionAuditTests(TestCase):
         )
         self.assertEqual(cosecha.siembra, siembra)
 
-    def test_supervisor_puede_cosechar_su_siembra_sin_confirmacion_externa(self):
+    def test_supervisor_debe_confirmar_su_siembra_antes_de_cosechar(self):
         self.client.force_login(self.usuario)
         siembra = registrar_siembra(
             self.usuario,
@@ -337,6 +345,8 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
+        self.assertEqual(siembra.estado, Siembra.Estado.PENDIENTE)
+        confirmar_siembra(self.usuario, siembra)
 
         response = self.client.get(reverse("produccion:siembras_activas"))
 
@@ -513,6 +523,7 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
+        confirmar_siembra(self.usuario, siembra)
         registrar_cosecha(
             self.usuario,
             siembra,
@@ -561,6 +572,7 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
+        confirmar_siembra(self.usuario, siembra)
         cosecha = registrar_cosecha(
             self.usuario,
             siembra,
@@ -712,6 +724,7 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
+        confirmar_siembra(self.usuario, siembra)
         cosecha = registrar_cosecha(
             self.usuario,
             siembra,
@@ -950,6 +963,7 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
+        confirmar_siembra(self.usuario, siembra)
         form = CosechaForm(data={"siembra": siembra.pk})
 
         self.assertTrue(
@@ -986,6 +1000,7 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
+        confirmar_siembra(self.usuario, siembra)
         cosecha_form = CosechaRegistroForm()
         self.assertIn(
             f'data-cultivo="{self.cultivo.pk}"',
@@ -1009,6 +1024,7 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
+        confirmar_siembra(self.usuario, siembra)
         cosecha = registrar_cosecha(
             self.usuario,
             siembra,
@@ -1046,6 +1062,7 @@ class ProduccionAuditTests(TestCase):
             10,
             "2026-01-01",
         )
+        confirmar_siembra(self.usuario, siembra)
         response = self.client.get(reverse("admin:produccion_cosecha_add"))
         self.assertContains(
             response,

@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django import forms
 from django.db.models import Sum
+from django.urls import reverse_lazy
 
 from .models import Lote, Predio, Sector
 
@@ -19,7 +20,10 @@ def _available_surface_by_parent(
 ):
     parent_id_field = f"{parent_field}_id"
     occupied_by_parent = dict(
-        children.values(parent_id_field)
+        children.filter(
+            **{f"{parent_field}__in": parents.values("pk")}
+        )
+        .values(parent_id_field)
         .annotate(total=Sum("superficie"))
         .values_list(parent_id_field, "total")
     )
@@ -67,6 +71,10 @@ class SurfaceUnitModelForm(forms.ModelForm):
     )
     surface_field_name = ""
 
+    @property
+    def has_surface_allocation(self):
+        return hasattr(self, "area_allocation_data")
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         surface_field = self.fields[self.surface_field_name]
@@ -104,6 +112,17 @@ class SurfaceUnitModelForm(forms.ModelForm):
         cleaned_data[self.surface_field_name] = normalized_surface
         return cleaned_data
 
+    def reject_exhausted_parent(self, parent_id):
+        if parent_id is None:
+            return
+
+        available = Decimal(self.area_allocation_data.get(str(parent_id), "0.00"))
+        if available <= 0:
+            self.add_error(
+                self.surface_field_name,
+                "Toda la superficie se encuentra en uso.",
+            )
+
 
 class PredioForm(SurfaceUnitModelForm):
     surface_field_name = "superficie_total"
@@ -140,6 +159,9 @@ class SectorForm(SurfaceUnitModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["predio"].widget.attrs["data-surface-parent"] = ""
+        self.fields["nombre"].widget.attrs["data-surface-dependent"] = ""
+        self.fields["superficie"].widget.attrs["data-surface-dependent"] = ""
+        self.fields["unidad_superficie"].widget.attrs["data-surface-dependent"] = ""
         self.area_allocation_data = _available_surface_by_parent(
             Predio.objects.all(),
             Sector.objects.all(),
@@ -147,6 +169,12 @@ class SectorForm(SurfaceUnitModelForm):
             "superficie_total",
             self.instance,
         )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        predio = cleaned_data.get("predio")
+        self.reject_exhausted_parent(predio.pk if predio else None)
+        return cleaned_data
 
     class Meta:
         model = Sector
@@ -182,13 +210,26 @@ class LoteForm(SurfaceUnitModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["sector"].widget.attrs["data-surface-parent"] = ""
+        self.fields["nombre"].widget.attrs["data-surface-dependent"] = ""
+        self.fields["superficie"].widget.attrs["data-surface-dependent"] = ""
+        self.fields["unidad_superficie"].widget.attrs["data-surface-dependent"] = ""
+        self.fields["sector"].queryset = self.sector_queryset()
         self.area_allocation_data = _available_surface_by_parent(
-            Sector.objects.all(),
+            self.fields["sector"].queryset,
             Lote.objects.all(),
             "sector",
             "superficie",
             self.instance,
         )
+
+    def sector_queryset(self):
+        return Sector.objects.all()
+
+    def clean(self):
+        cleaned_data = super().clean()
+        sector = cleaned_data.get("sector")
+        self.reject_exhausted_parent(sector.pk if sector else None)
+        return cleaned_data
 
     class Meta:
         model = Lote
@@ -212,3 +253,57 @@ class LoteForm(SurfaceUnitModelForm):
             "sector": forms.Select(),
             "nombre": forms.TextInput(attrs={"autocomplete": "off"}),
         }
+
+
+class LoteCreationForm(LoteForm):
+    predio = forms.ModelChoiceField(
+        queryset=Predio.objects.all(),
+        label="Predio",
+        error_messages={
+            "required": "Selecciona primero el predio.",
+            "invalid_choice": "Selecciona un predio válido.",
+        },
+    )
+
+    class Meta(LoteForm.Meta):
+        fields = ["predio", "sector", "nombre", "superficie"]
+        labels = {
+            **LoteForm.Meta.labels,
+            "predio": "Predio",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["predio"].widget.attrs.update(
+            {
+                "data-sector-select-parent": "",
+                "data-sectors-url": reverse_lazy(
+                    "predios:sectores_por_predio"
+                ),
+            }
+        )
+        self.fields["sector"].widget.attrs["data-sector-select"] = ""
+
+    def sector_queryset(self):
+        if self.is_bound:
+            predio_id = self.data.get("predio")
+        else:
+            predio_id = self.initial.get("predio")
+            if predio_id is None and self.instance.pk:
+                predio_id = self.instance.sector.predio_id
+
+        if not predio_id:
+            return Sector.objects.none()
+
+        sectores = Sector.objects.filter(
+            predio_id=predio_id,
+            is_active=True,
+        )
+        if (
+            self.instance.pk
+            and str(predio_id) == str(self.instance.sector.predio_id)
+        ):
+            sectores = sectores | Sector.objects.filter(
+                pk=self.instance.sector_id
+            )
+        return sectores

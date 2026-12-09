@@ -72,7 +72,11 @@ class Sector(models.Model):
             or 0
         )
 
-        if (superficie_ocupada + self.superficie) > predio.superficie_total:
+        superficie_disponible = predio.superficie_total - superficie_ocupada
+        if superficie_disponible <= 0:
+            raise ValidationError("Toda la superficie se encuentra en uso.")
+
+        if self.superficie > superficie_disponible:
             raise ValidationError(
                 "La suma de superficies de los sectores no puede superar la superficie total del predio."
             )
@@ -128,7 +132,11 @@ class Lote(models.Model):
             or 0
         )
 
-        if (superficie_ocupada + self.superficie) > sector.superficie:
+        superficie_disponible = sector.superficie - superficie_ocupada
+        if superficie_disponible <= 0:
+            raise ValidationError("Toda la superficie se encuentra en uso.")
+
+        if self.superficie > superficie_disponible:
             raise ValidationError(
                 "La suma de superficies de los lotes no puede superar la superficie total del sector."
             )

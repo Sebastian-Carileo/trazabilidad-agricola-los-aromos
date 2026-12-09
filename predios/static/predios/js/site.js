@@ -31,11 +31,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const parentInput = form.querySelector("[data-surface-parent]");
         const surfaceInput = form.querySelector("[data-surface-input]");
         const surfaceUnitInput = form.querySelector("[data-surface-unit]");
-        const areaData = JSON.parse(
+        let areaData = JSON.parse(
             document.getElementById("surface-area-data").textContent,
         );
         const availableMessage = surfaceAllocation.querySelector(
             "[data-surface-available]",
+        );
+        const fullMessage = surfaceAllocation.querySelector(
+            "[data-surface-full-message]",
         );
         const previewMessage = surfaceAllocation.querySelector(
             "[data-surface-preview]",
@@ -43,6 +46,14 @@ document.addEventListener("DOMContentLoaded", () => {
         const percentageButtons = surfaceAllocation.querySelectorAll(
             "[data-area-percentage]",
         );
+        const dependentInputs = form.querySelectorAll(
+            "[data-surface-dependent]",
+        );
+        const submitButton = form.querySelector('button[type="submit"]');
+        const sectorSelectParent = form.querySelector(
+            "[data-sector-select-parent]",
+        );
+        const sectorSelect = form.querySelector("[data-sector-select]");
         const surfaceUnits = {
             m2: { factor: 1, precision: 2, label: "m²" },
             ha: { factor: 10000, precision: 6, label: "ha" },
@@ -51,10 +62,16 @@ document.addEventListener("DOMContentLoaded", () => {
             maximumFractionDigits: 2,
         });
         let selectedPercentage = null;
+        let parentUnavailable = false;
+        let sectorRequest = 0;
 
         const renderSurfaceRecommendation = () => {
             const hasParent = Boolean(parentInput.value);
             const available = Number(areaData[parentInput.value] || 0);
+            const exhausted =
+                parentUnavailable || (hasParent && available <= 0);
+            const canEnterSurface =
+                hasParent && available > 0 && !parentUnavailable;
             const unit = surfaceUnits[surfaceUnitInput.value] || surfaceUnits.m2;
             const areaFormatter = new Intl.NumberFormat("es-CL", {
                 maximumFractionDigits: unit.precision,
@@ -62,13 +79,19 @@ document.addEventListener("DOMContentLoaded", () => {
             const availableInSelectedUnit = available / unit.factor;
 
             percentageButtons.forEach((button) => {
-                button.disabled = !hasParent || available <= 0;
+                button.disabled = !canEnterSurface;
             });
+            dependentInputs.forEach((input) => {
+                input.disabled = !canEnterSurface;
+            });
+            submitButton.disabled = !canEnterSurface;
+            fullMessage.hidden = !exhausted;
 
             if (!hasParent) {
                 surfaceInput.removeAttribute("max");
-                availableMessage.textContent =
-                    "Selecciona un predio o sector para ver la superficie disponible.";
+                availableMessage.textContent = parentUnavailable
+                    ? "Los sectores de este predio no tienen superficie disponible."
+                    : "Selecciona un predio o sector para ver la superficie disponible.";
                 previewMessage.textContent = "";
                 return;
             }
@@ -79,8 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 `${areaFormatter.format(availableInSelectedUnit)} ${unit.label}.`;
 
             if (available <= 0) {
-                previewMessage.textContent =
-                    "No queda superficie disponible para asignar.";
+                previewMessage.textContent = "";
                 return;
             }
 
@@ -126,6 +148,96 @@ document.addEventListener("DOMContentLoaded", () => {
                 `del espacio disponible.`;
         };
 
+        const loadSectors = async (predioId, selectedSectorId = "") => {
+            const request = ++sectorRequest;
+            areaData = {};
+            parentUnavailable = false;
+            sectorSelect.replaceChildren(
+                new Option("Selecciona primero un predio", ""),
+            );
+            sectorSelect.disabled = true;
+            renderSurfaceRecommendation();
+
+            if (!predioId) {
+                return;
+            }
+
+            sectorSelect.replaceChildren(new Option("Cargando sectores...", ""));
+            const url = new URL(
+                sectorSelectParent.dataset.sectorsUrl,
+                window.location.origin,
+            );
+            url.searchParams.set("predio", predioId);
+
+            try {
+                const response = await fetch(url, {
+                    headers: { Accept: "application/json" },
+                    credentials: "same-origin",
+                });
+                if (!response.ok) {
+                    throw new Error("No se pudieron cargar los sectores.");
+                }
+
+                const data = await response.json();
+                if (request !== sectorRequest) {
+                    return;
+                }
+
+                areaData = Object.fromEntries(
+                    data.results.map((sector) => [
+                        String(sector.id),
+                        sector.disponible,
+                    ]),
+                );
+                parentUnavailable =
+                    data.results.length > 0 &&
+                    data.results.every(
+                        (sector) => Number(sector.disponible) <= 0,
+                    );
+                const options = [
+                    new Option(
+                        data.results.length
+                            ? "Selecciona un sector"
+                            : "No hay sectores activos",
+                        "",
+                    ),
+                    ...data.results.map((sector) => {
+                        const sinSuperficie = Number(sector.disponible) <= 0;
+                        return new Option(
+                            sinSuperficie
+                                ? `${sector.nombre} (sin superficie disponible)`
+                                : sector.nombre,
+                            sector.id,
+                        );
+                    }),
+                ];
+                sectorSelect.replaceChildren(...options);
+                sectorSelect.disabled = data.results.length === 0;
+                if (selectedSectorId) {
+                    sectorSelect.value = String(selectedSectorId);
+                }
+                availableMessage.textContent = data.results.length
+                    ? "Selecciona un sector para ver la superficie disponible."
+                    : "Este predio no tiene sectores activos.";
+                renderSurfaceRecommendation();
+            } catch {
+                if (request !== sectorRequest) {
+                    return;
+                }
+                sectorSelect.replaceChildren(
+                    new Option("No se pudieron cargar los sectores", ""),
+                );
+                sectorSelect.disabled = true;
+                availableMessage.textContent =
+                    "No se pudieron cargar los sectores. Cambia el predio e intenta nuevamente.";
+                fullMessage.hidden = true;
+                dependentInputs.forEach((input) => {
+                    input.disabled = true;
+                });
+                submitButton.disabled = true;
+            }
+        };
+
         percentageButtons.forEach((button) => {
             button.addEventListener("click", () => {
                 selectedPercentage = Number(button.dataset.areaPercentage);
@@ -138,6 +250,21 @@ document.addEventListener("DOMContentLoaded", () => {
                 renderSurfaceRecommendation();
             });
         });
+
+        if (sectorSelectParent && sectorSelect) {
+            const selectedSectorId = sectorSelect.value;
+            sectorSelectParent.addEventListener("change", () => {
+                selectedPercentage = null;
+                surfaceInput.value = "";
+                loadSectors(sectorSelectParent.value);
+            });
+            sectorSelect.addEventListener("change", () => {
+                parentUnavailable = false;
+                selectedPercentage = null;
+                renderSurfaceRecommendation();
+            });
+            loadSectors(sectorSelectParent.value, selectedSectorId);
+        }
 
         parentInput.addEventListener("change", renderSurfaceRecommendation);
         surfaceUnitInput.addEventListener("change", renderSurfaceRecommendation);

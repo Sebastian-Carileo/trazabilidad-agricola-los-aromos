@@ -45,7 +45,7 @@
         <form class="data-form" method="post">
             {% csrf_token %}
             {{ form.as_p }}
-            {% if form.area_allocation_data %}
+            {% if form.has_surface_allocation %}
                 <section class="surface-allocation" data-surface-allocation>
                     <p class="surface-allocation__intro">
                         Usa un porcentaje del espacio que aún está disponible.
@@ -79,6 +79,12 @@
                        data-surface-available
                        role="status">
                         Selecciona un predio o sector para ver la superficie disponible.
+                    </p>
+                    <p class="surface-allocation__error"
+                       data-surface-full-message
+                       role="alert"
+                       hidden>
+                        Toda la superficie se encuentra en uso.
                     </p>
                     <p class="surface-allocation__preview"
                        data-surface-preview

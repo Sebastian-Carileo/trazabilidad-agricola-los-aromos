@@ -7,7 +7,7 @@ from django.urls import reverse
 
 from auditoria.models import Auditoria
 
-from .forms import UsuarioCrearForm
+from .forms import ReasignarRolForm, UsuarioCrearForm
 from .models import Usuario
 from .services import (
     activar_usuario,
@@ -74,7 +74,7 @@ class UsuarioAuditTests(TestCase):
         )
 
         self.assertTrue(usuario.check_password(password))
-        self.assertEqual(usuario.rut, "30000000-2")
+        self.assertEqual(usuario.rut, "30.000.000-2")
         self.assertEqual(usuario.first_name, "Nuevo")
         self.assertNotIn(password, auditoria.valor_nuevo)
 
@@ -190,9 +190,17 @@ class UsuarioAuditTests(TestCase):
         self.usuario.groups.add(Group.objects.get(name="Operario"))
         self.client.force_login(self.actor)
 
+        formulario = self.client.get(
+            reverse("usuarios:reasignar_rol", args=[self.usuario.pk]),
+        )
+        self.assertContains(formulario, 'name="contrasena"')
+
         response = self.client.post(
             reverse("usuarios:reasignar_rol", args=[self.usuario.pk]),
-            {"nombre_rol": "Supervisor"},
+            {
+                "nombre_rol": "Supervisor",
+                "contrasena": "Actor-password-2026!",
+            },
         )
 
         self.assertEqual(response.status_code, 302)
@@ -202,23 +210,93 @@ class UsuarioAuditTests(TestCase):
             ["Supervisor"],
         )
 
-    def test_formulario_normaliza_y_valida_nombre_y_rut(self):
-        form = UsuarioCrearForm(
-            data={
-                "username": "usuario-normalizado",
-                "rut": "30.000.000-2",
-                "first_name": "  Ana   María ",
-                "last_name": "  O’Neil ",
-                "email": "",
-                "password": "Cuenta-segura-2026!",
-                "password_confirmacion": "Cuenta-segura-2026!",
-            }
+    def test_vista_reasignar_rol_rechaza_contrasena_incorrecta(self):
+        self.usuario.groups.add(Group.objects.get(name="Operario"))
+        self.client.force_login(self.actor)
+
+        response = self.client.post(
+            reverse("usuarios:reasignar_rol", args=[self.usuario.pk]),
+            {"nombre_rol": "Supervisor", "contrasena": "incorrecta"},
         )
 
-        self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.cleaned_data["rut"], "30000000-2")
-        self.assertEqual(form.cleaned_data["first_name"], "Ana María")
-        self.assertEqual(form.cleaned_data["last_name"], "O’Neil")
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "La contraseña ingresada es incorrecta.")
+        self.assertEqual(
+            list(self.usuario.groups.values_list("name", flat=True)),
+            ["Operario"],
+        )
+        self.assertFalse(
+            Auditoria.objects.filter(
+                usuario=self.actor,
+                accion="ASIGNAR_ROL",
+                tipo_objeto="USUARIO",
+                objeto_id=self.usuario.pk,
+            ).exists()
+        )
+
+    def test_formulario_reasignar_rol_comprueba_contrasena_actual(self):
+        formulario = ReasignarRolForm(
+            {"nombre_rol": "Supervisor", "contrasena": "incorrecta"},
+            actor=self.actor,
+        )
+
+        self.assertFalse(formulario.is_valid())
+        self.assertEqual(
+            formulario.errors.as_data()["contrasena"][0].code,
+            "invalid_password",
+        )
+
+    def test_superusuario_tecnico_no_aparece_ni_se_gestiona_en_la_app(self):
+        tecnico = Usuario.objects.create_superuser(
+            username="tecnico",
+            password="Tecnico-password-2026!",
+            rut="30000000-2",
+        )
+        self.client.force_login(self.actor)
+
+        lista = self.client.get(reverse("usuarios:lista"))
+        self.assertNotContains(lista, "tecnico")
+        self.assertEqual(lista.context["total_usuarios"], 2)
+
+        busqueda = self.client.get(reverse("usuarios:lista"), {"q": "tecnico"})
+        self.assertNotContains(busqueda, 'href="/usuarios/%d/' % tecnico.pk)
+
+        rutas = [
+            ("usuarios:detalle", "get"),
+            ("usuarios:editar", "get"),
+            ("usuarios:contrasena", "get"),
+            ("usuarios:desactivar", "post"),
+            ("usuarios:activar", "post"),
+            ("usuarios:asignar_rol", "get"),
+            ("usuarios:reasignar_rol", "get"),
+            ("usuarios:quitar_rol", "post"),
+        ]
+        for nombre, metodo in rutas:
+            with self.subTest(ruta=nombre):
+                respuesta = getattr(self.client, metodo)(
+                    reverse(nombre, args=[tecnico.pk])
+                )
+                self.assertEqual(respuesta.status_code, 404)
+
+    def test_formulario_normaliza_y_valida_nombre_y_rut(self):
+        for rut in ("30.000.000-2", "30000000-2", "300000002"):
+            with self.subTest(rut=rut):
+                form = UsuarioCrearForm(
+                    data={
+                        "username": "usuario-normalizado",
+                        "rut": rut,
+                        "first_name": "  Ana   María ",
+                        "last_name": "  O’Neil ",
+                        "email": "",
+                        "password": "Cuenta-segura-2026!",
+                        "password_confirmacion": "Cuenta-segura-2026!",
+                    }
+                )
+
+                self.assertTrue(form.is_valid(), form.errors)
+                self.assertEqual(form.cleaned_data["rut"], "30.000.000-2")
+                self.assertEqual(form.cleaned_data["first_name"], "Ana María")
+                self.assertEqual(form.cleaned_data["last_name"], "O’Neil")
 
     def test_formulario_rechaza_rut_o_nombre_invalidos(self):
         form = UsuarioCrearForm(
@@ -259,7 +337,7 @@ class UsuarioAuditTests(TestCase):
         )
 
         self.assertTrue(form.is_valid(), form.errors)
-        self.assertEqual(form.instance.rut, "30000000-2")
+        self.assertEqual(form.instance.rut, "30.000.000-2")
         self.assertEqual(form.instance.first_name, "Ana María")
         self.assertEqual(form.instance.last_name, "O’Neil")
 
@@ -291,6 +369,39 @@ class UsuarioAuditTests(TestCase):
         rut_error_codes = {error.code for error in rut_errors}
         self.assertIn("invalid_rut_checksum", rut_error_codes)
         self.assertNotIn("invalid_rut_format", rut_error_codes)
+
+    def test_guardado_directo_normaliza_el_rut_incluso_con_update_fields(self):
+        usuario = Usuario.objects.create_user(
+            username="rut-guardado-directo",
+            password="test-password",
+            rut="300000002",
+        )
+        self.assertEqual(usuario.rut, "30.000.000-2")
+
+        usuario.rut = "30000000-2"
+        usuario.save(update_fields=["first_name"])
+        usuario.refresh_from_db()
+
+        self.assertEqual(usuario.rut, "30.000.000-2")
+
+    def test_busqueda_por_rut_acepta_formatos_completos_y_parciales(self):
+        self.client.force_login(self.actor)
+
+        for consulta in ("10000000-8", "10.000.000-8", "100000008"):
+            with self.subTest(consulta=consulta):
+                response = self.client.get(
+                    reverse("usuarios:lista"),
+                    {"q": consulta},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, "actor")
+
+        respuesta_parcial = self.client.get(
+            reverse("usuarios:lista"),
+            {"q": "10000000"},
+        )
+        self.assertContains(respuesta_parcial, "actor")
 
     def test_usuario_sin_permiso_no_puede_actualizar_usuarios(self):
         with self.assertRaises(PermissionDenied):

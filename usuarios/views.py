@@ -1,3 +1,5 @@
+from django.db.models import F, Q, Value
+from django.db.models.functions import Replace
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
@@ -7,6 +9,7 @@ from django.views.decorators.http import require_http_methods
 from .forms import (
     AsignarRolForm,
     CambiarContrasenaForm,
+    ReasignarRolForm,
     UsuarioActualizarForm,
     UsuarioCrearForm,
 )
@@ -22,6 +25,12 @@ from .services import (
     reasignar_rol,
 )
 from .rbac import ROLE_PERMISSIONS
+from .validators import compactar_rut, normalizar_rut
+
+
+def _usuarios_de_negocio():
+    # Los superusuarios son cuentas técnicas del admin de Django.
+    return Usuario.objects.filter(is_superuser=False)
 
 
 def _rol_negocio(usuario):
@@ -38,14 +47,32 @@ def _rol_negocio(usuario):
 @login_required
 @permission_required("usuarios.view_usuario", raise_exception=True)
 def lista_usuarios_view(request):
-    usuarios = Usuario.objects.prefetch_related("groups")
-    total_usuarios = Usuario.objects.count()
-    total_activos = Usuario.objects.filter(is_active=True).count()
-    consulta = request.GET.get("q", "").strip()
-    if consulta:
-        usuarios = usuarios.filter(
-            username__icontains=consulta
-        ) | usuarios.filter(rut__icontains=consulta)
+    base = _usuarios_de_negocio()
+    usuarios = base.prefetch_related("groups")
+    total_usuarios = base.count()
+    total_activos = base.filter(is_active=True).count()
+    consulta_original = request.GET.get("q", "").strip()
+    consulta = consulta_original
+    if consulta_original:
+        try:
+            consulta = normalizar_rut(consulta_original)
+        except ValidationError:
+            pass
+
+        rut_compacto = compactar_rut(consulta)
+        if rut_compacto:
+            usuarios = usuarios.annotate(
+                rut_compacto=Replace(
+                    Replace(F("rut"), Value("."), Value("")),
+                    Value("-"),
+                    Value(""),
+                )
+            ).filter(
+                Q(username__icontains=consulta_original)
+                | Q(rut_compacto__icontains=rut_compacto)
+            )
+        else:
+            usuarios = usuarios.filter(username__icontains=consulta_original)
     usuarios = list(usuarios.distinct())
     for usuario in usuarios:
         usuario.rol_negocio = _rol_negocio(usuario)
@@ -56,10 +83,10 @@ def lista_usuarios_view(request):
             "usuarios": usuarios,
             "consulta": consulta,
             "total_usuarios": total_usuarios,
-            "total_administradores": Usuario.objects.filter(
+            "total_administradores": base.filter(
                 groups__name="Administrador"
             ).distinct().count(),
-            "total_operarios": Usuario.objects.filter(
+            "total_operarios": base.filter(
                 groups__name="Operario"
             ).distinct().count(),
             "porcentaje_activos": round(total_activos * 100 / total_usuarios)
@@ -73,7 +100,7 @@ def lista_usuarios_view(request):
 @permission_required("usuarios.view_usuario", raise_exception=True)
 def detalle_usuario_view(request, usuario_id):
     usuario = get_object_or_404(
-        Usuario.objects.prefetch_related("groups"),
+        _usuarios_de_negocio().prefetch_related("groups"),
         pk=usuario_id,
     )
     usuario.rol_negocio = _rol_negocio(usuario)
@@ -112,7 +139,7 @@ def crear_usuario_view(request):
 @permission_required("usuarios.change_usuario", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def actualizar_usuario_view(request, usuario_id):
-    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    usuario = get_object_or_404(_usuarios_de_negocio(), pk=usuario_id)
     form = UsuarioActualizarForm(request.POST or None, instance=usuario)
     if request.method == "POST" and form.is_valid():
         try:
@@ -141,7 +168,7 @@ def actualizar_usuario_view(request, usuario_id):
 @permission_required("usuarios.change_usuario", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def cambiar_contrasena_view(request, usuario_id):
-    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    usuario = get_object_or_404(_usuarios_de_negocio(), pk=usuario_id)
     form = CambiarContrasenaForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
@@ -166,7 +193,7 @@ def cambiar_contrasena_view(request, usuario_id):
 @permission_required("usuarios.desactivar_usuario", raise_exception=True)
 @require_http_methods(["POST"])
 def desactivar_usuario_view(request, usuario_id):
-    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    usuario = get_object_or_404(_usuarios_de_negocio(), pk=usuario_id)
     try:
         desactivar_usuario(request.user, usuario)
     except ValidationError as error:
@@ -180,7 +207,7 @@ def desactivar_usuario_view(request, usuario_id):
 @permission_required("usuarios.activar_usuario", raise_exception=True)
 @require_http_methods(["POST"])
 def activar_usuario_view(request, usuario_id):
-    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    usuario = get_object_or_404(_usuarios_de_negocio(), pk=usuario_id)
     try:
         activar_usuario(request.user, usuario)
     except ValidationError as error:
@@ -194,7 +221,7 @@ def activar_usuario_view(request, usuario_id):
 @permission_required("usuarios.asignar_rol", raise_exception=True)
 @require_http_methods(["GET", "POST"])
 def asignar_rol_view(request, usuario_id):
-    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    usuario = get_object_or_404(_usuarios_de_negocio(), pk=usuario_id)
     if _rol_negocio(usuario):
         messages.info(request, "El usuario ya tiene un rol; usa Reasignar rol.")
         return redirect("usuarios:reasignar_rol", usuario_id=usuario.pk)
@@ -220,7 +247,7 @@ def asignar_rol_view(request, usuario_id):
 @require_http_methods(["GET", "POST"])
 def reasignar_rol_view(request, usuario_id):
     usuario = get_object_or_404(
-        Usuario.objects.prefetch_related("groups"),
+        _usuarios_de_negocio().prefetch_related("groups"),
         pk=usuario_id,
     )
     roles_actuales = [
@@ -236,7 +263,7 @@ def reasignar_rol_view(request, usuario_id):
         return redirect("usuarios:lista")
 
     rol_actual = roles_actuales[0]
-    form = AsignarRolForm(request.POST or None)
+    form = ReasignarRolForm(request.POST or None, actor=request.user)
     form.fields["nombre_rol"].choices = [
         (nombre, nombre)
         for nombre in ROLE_PERMISSIONS
@@ -269,7 +296,7 @@ def reasignar_rol_view(request, usuario_id):
 @permission_required("usuarios.quitar_rol", raise_exception=True)
 @require_http_methods(["POST"])
 def quitar_rol_view(request, usuario_id):
-    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    usuario = get_object_or_404(_usuarios_de_negocio(), pk=usuario_id)
     nombre_rol = request.POST.get("nombre_rol", "").strip()
     try:
         quitar_rol(request.user, usuario, nombre_rol)

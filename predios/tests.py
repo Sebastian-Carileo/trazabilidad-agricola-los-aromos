@@ -228,14 +228,63 @@ class PrediosCreationViewTests(TestCase):
         )
         Lote.objects.create(sector=sector, nombre="Lote existente", superficie=15)
 
-        response = self.client.get(reverse("predios:nuevo_lote"))
+        response = self.client.get(
+            reverse("predios:nuevo_lote"),
+            {"predio": predio.pk},
+        )
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.context["form"].area_allocation_data,
             {str(sector.pk): "35.00"},
         )
+        self.assertEqual(
+            list(
+                response.context["form"]
+                .fields["sector"]
+                .queryset.values_list("pk", flat=True)
+            ),
+            [sector.pk],
+        )
         self.assertContains(response, "Usa un porcentaje del espacio que aún está disponible.")
+
+    def test_formulario_lote_no_muestra_sectores_hasta_elegir_predio(self):
+        predio = Predio.objects.create(nombre="Predio Norte", superficie_total=100)
+        Sector.objects.create(
+            predio=predio,
+            nombre="Sector A",
+            superficie=50,
+        )
+
+        response = self.client.get(reverse("predios:nuevo_lote"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.context["form"].fields["sector"].queryset.exists())
+        self.assertContains(response, 'data-sector-select-parent')
+        self.assertContains(response, 'data-sector-select')
+
+    def test_formulario_lote_rechaza_sector_de_otro_predio(self):
+        predio = Predio.objects.create(nombre="Predio Norte", superficie_total=100)
+        otro_predio = Predio.objects.create(nombre="Predio Sur", superficie_total=100)
+        sector = Sector.objects.create(
+            predio=otro_predio,
+            nombre="Sector Sur",
+            superficie=50,
+        )
+
+        response = self.client.post(
+            reverse("predios:nuevo_lote"),
+            {
+                "predio": predio.pk,
+                "sector": sector.pk,
+                "nombre": "Lote de otro predio",
+                "superficie": "10",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Selecciona un sector válido.")
+        self.assertFalse(Lote.objects.filter(nombre="Lote de otro predio").exists())
 
     def test_edicion_calcula_disponibilidad_excluyendo_la_superficie_actual(self):
         predio = Predio.objects.create(nombre="Predio Norte", superficie_total=100)
@@ -274,6 +323,13 @@ class PrediosCreationViewTests(TestCase):
         self.assertContains(response, "Ingresa la superficie total del predio.")
         self.assertFalse(Predio.objects.exists())
 
+    def test_formulario_predio_no_muestra_seccion_de_superficie_disponible(self):
+        response = self.client.get(reverse("predios:nuevo_predio"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "data-surface-allocation")
+        self.assertNotContains(response, "Toda la superficie se encuentra en uso.")
+
     def test_sector_sin_predio_muestra_error_en_el_campo(self):
         Predio.objects.create(nombre="Predio Norte", superficie_total=100)
 
@@ -295,7 +351,11 @@ class PrediosCreationViewTests(TestCase):
 
         response = self.client.post(
             reverse("predios:nuevo_lote"),
-            {"nombre": "Lote 1", "superficie": "25"},
+            {
+                "predio": predio.pk,
+                "nombre": "Lote 1",
+                "superficie": "25",
+            },
         )
 
         self.assertEqual(response.status_code, 200)
@@ -329,6 +389,7 @@ class PrediosCreationViewTests(TestCase):
         response = self.client.post(
             reverse("predios:nuevo_lote"),
             {
+                "predio": predio.pk,
                 "sector": sector.pk,
                 "nombre": "Lote 1",
                 "superficie": "25",
@@ -370,6 +431,7 @@ class PrediosCreationViewTests(TestCase):
         response = self.client.post(
             reverse("predios:nuevo_lote"),
             {
+                "predio": predio.pk,
                 "sector": sector.pk,
                 "nombre": "Lote en hectáreas",
                 "superficie": "0.25",
@@ -380,6 +442,74 @@ class PrediosCreationViewTests(TestCase):
         self.assertContains(response, "El lote se creó correctamente.")
         lote = Lote.objects.get(nombre="Lote en hectáreas")
         self.assertEqual(lote.superficie, 2500)
+
+    def test_api_de_sectores_filtra_por_predio_y_entrega_disponibilidad(self):
+        predio = Predio.objects.create(nombre="Predio Norte", superficie_total=100)
+        sector = Sector.objects.create(
+            predio=predio,
+            nombre="Sector A",
+            superficie=50,
+        )
+        Sector.objects.create(
+            predio=Predio.objects.create(
+                nombre="Predio Sur",
+                superficie_total=100,
+            ),
+            nombre="Sector B",
+            superficie=50,
+        )
+        Lote.objects.create(sector=sector, nombre="Lote existente", superficie=15)
+
+        response = self.client.get(
+            reverse("predios:sectores_por_predio"),
+            {"predio": predio.pk},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["results"],
+            [{"id": sector.pk, "nombre": "Sector A", "disponible": "35.00"}],
+        )
+
+    def test_sector_no_se_puede_crear_si_el_predio_ya_esta_completo(self):
+        predio = Predio.objects.create(nombre="Predio completo", superficie_total=100)
+        Sector.objects.create(predio=predio, nombre="Sector completo", superficie=100)
+
+        response = self.client.post(
+            reverse("predios:nuevo_sector"),
+            {
+                "predio": predio.pk,
+                "nombre": "Sector adicional",
+                "superficie": "1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Toda la superficie se encuentra en uso.")
+        self.assertFalse(Sector.objects.filter(nombre="Sector adicional").exists())
+
+    def test_lote_no_se_puede_crear_si_el_sector_ya_esta_completo(self):
+        predio = Predio.objects.create(nombre="Predio Norte", superficie_total=100)
+        sector = Sector.objects.create(
+            predio=predio,
+            nombre="Sector completo",
+            superficie=50,
+        )
+        Lote.objects.create(sector=sector, nombre="Lote completo", superficie=50)
+
+        response = self.client.post(
+            reverse("predios:nuevo_lote"),
+            {
+                "predio": predio.pk,
+                "sector": sector.pk,
+                "nombre": "Lote adicional",
+                "superficie": "1",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Toda la superficie se encuentra en uso.")
+        self.assertFalse(Lote.objects.filter(nombre="Lote adicional").exists())
 
     def test_superficie_en_m2_rechaza_mas_de_dos_decimales(self):
         response = self.client.post(

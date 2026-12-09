@@ -1,13 +1,17 @@
+from decimal import Decimal
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.core.exceptions import ValidationError
+from django.db.models import Sum
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods
 
 from auditoria.models import Auditoria
 from produccion.models import Cosecha, Siembra
 
-from .forms import LoteForm, PredioForm, SectorForm
+from .forms import LoteCreationForm, LoteForm, PredioForm, SectorForm
 from .models import Lote, Predio, Sector
 from .services import (
     actualizar_lote,
@@ -146,7 +150,10 @@ def crear_lote_view(request):
             },
         )
 
-    form = LoteForm(request.POST if request.method == "POST" else None)
+    form = LoteCreationForm(
+        request.POST if request.method == "POST" else None,
+        initial={"predio": request.GET.get("predio")},
+    )
     if request.method == "POST" and form.is_valid():
         try:
             crear_lote(
@@ -166,6 +173,38 @@ def crear_lote_view(request):
         "predios/formulario.html",
         {"form": form, "titulo": "Crear lote", "boton": "Crear lote"},
     )
+
+
+@login_required
+@permission_required("predios.view_sector", raise_exception=True)
+@require_http_methods(["GET"])
+def sectores_por_predio_view(request):
+    try:
+        predio_id = int(request.GET["predio"])
+    except (KeyError, ValueError):
+        return JsonResponse({"error": "Selecciona un predio válido."}, status=400)
+
+    predio = get_object_or_404(Predio.objects.only("pk"), pk=predio_id)
+    sectores = (
+        Sector.objects.filter(predio=predio, is_active=True)
+        .annotate(superficie_ocupada=Sum("lote__superficie"))
+        .order_by("nombre")
+    )
+    results = []
+    for sector in sectores:
+        disponible = max(
+            sector.superficie - (sector.superficie_ocupada or Decimal("0.00")),
+            Decimal("0.00"),
+        )
+        results.append(
+            {
+                "id": sector.pk,
+                "nombre": sector.nombre,
+                "disponible": f"{disponible:.2f}",
+            }
+        )
+
+    return JsonResponse({"results": results})
 
 
 @login_required

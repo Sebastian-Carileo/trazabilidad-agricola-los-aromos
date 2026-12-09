@@ -163,3 +163,26 @@ class AsignarRolForm(forms.Form):
         label="Rol",
         choices=[(nombre, nombre) for nombre in ROLE_PERMISSIONS],
     )
+
+
+class ReasignarRolForm(AsignarRolForm):
+    contrasena = forms.CharField(
+        label="Confirma tu contraseña",
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "current-password"},
+        ),
+    )
+
+    def __init__(self, *args, actor, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.actor = actor
+
+    def clean_contrasena(self):
+        contrasena = self.cleaned_data["contrasena"]
+        if not self.actor.check_password(contrasena):
+            raise forms.ValidationError(
+                "La contraseña ingresada es incorrecta.",
+                code="invalid_password",
+            )
+        return contrasena

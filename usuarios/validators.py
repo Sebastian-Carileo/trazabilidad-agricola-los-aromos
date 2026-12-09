@@ -8,6 +8,11 @@ _RUT_PATTERN = re.compile(r"[0-9]{7,8}[0-9K]\Z")
 _NAME_SEPARATORS = {"-", "'", "’"}
 
 
+def compactar_rut(value: str) -> str:
+    rut = unicodedata.normalize("NFKC", value or "").strip().upper()
+    return re.sub(r"[.\s-]+", "", rut)
+
+
 def normalizar_nombre(value: str) -> str:
     return " ".join(unicodedata.normalize("NFC", value or "").split())
 
@@ -48,19 +53,20 @@ def validar_nombre(value: str) -> None:
 
 
 def normalizar_rut(value: str) -> str:
-    rut = unicodedata.normalize("NFKC", value or "").strip().upper()
-    compactado = re.sub(r"[.\s-]+", "", rut)
+    compactado = compactar_rut(value)
     if not _RUT_PATTERN.fullmatch(compactado):
         raise ValidationError(
             "Ingresa un RUT con 7 u 8 dígitos y su dígito verificador.",
             code="invalid_rut_format",
         )
-    return f"{compactado[:-1]}-{compactado[-1]}"
+    cuerpo = re.sub(r"\B(?=(?:\d{3})+(?!\d))", ".", compactado[:-1])
+    return f"{cuerpo}-{compactado[-1]}"
 
 
 def validar_rut(value: str) -> None:
     rut = normalizar_rut(value)
     cuerpo, digito_ingresado = rut.split("-")
+    cuerpo = cuerpo.replace(".", "")
     suma = 0
     factor = 2
     for digito in reversed(cuerpo):

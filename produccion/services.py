@@ -117,10 +117,6 @@ def registrar_siembra(
     y genera automáticamente la auditoría.
     """
 
-    es_operario = (
-        not usuario.is_superuser
-        and usuario.groups.filter(name="Operario").exists()
-    )
     with transaction.atomic():
         siembra = Siembra.objects.create(
             lote=lote,
@@ -143,9 +139,6 @@ def registrar_siembra(
                 f"{unidad_medida.nombre}"
             ),
         )
-
-        if not es_operario:
-            confirmar_siembra(usuario, siembra)
 
     return siembra
 
